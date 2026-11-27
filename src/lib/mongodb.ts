@@ -11,6 +11,9 @@ const collectionList = [
     'works',
     'notes',
     'comments',
+    'readingBooks',
+    'readingChapters',
+    'readingCovers',
 ] as const;
 
 type CollectionName = typeof collectionList[number];
