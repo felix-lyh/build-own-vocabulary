@@ -1,5 +1,6 @@
 
-import { getDbPool } from '@/lib/mongodb';
+import { getDb, getDbPool } from '@/lib/mongodb';
+import { deleteReadingFiles } from '@/lib/reading-file';
 import { NextRequest, NextResponse } from 'next/server';
 
 // query-param based routes (instead of /books/[id]) because the dev rewrite
@@ -45,6 +46,7 @@ export async function DELETE(req: NextRequest) {
             return NextResponse.json({ error: 'Missing readingBookId' }, { status: 400 });
         }
         const db = await getDbPool();
+        await deleteReadingFiles(await getDb(), [readingBookId]);
         await db.readingBooks.deleteOne({ readingBookId });
         await db.readingChapters.deleteMany({ readingBookId });
         await db.readingCovers.deleteMany({ readingBookId });

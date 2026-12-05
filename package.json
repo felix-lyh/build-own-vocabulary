@@ -6,8 +6,7 @@
         "dev": "next dev --turbopack",
         "build": "next build",
         "start": "next start",
-        "lint": "next lint",
-        "mongod": "mongod --port 27023 --dbpath /opt/mongodb/data --logpath /opt/mongodb/log/mongo.log --fork"
+        "lint": "next lint"
     },
     "dependencies": {
         "@alicloud/pop-core": "^1.8.0",
@@ -35,7 +34,7 @@
         "mongodb": "^6.13.1",
         "next": "16.1.1",
         "next-themes": "^0.4.6",
-        "pdfjs-dist": "^4",
+        "pdfjs-dist": "^4.10.38",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
         "react-i18next": "^15.5.2",

@@ -5,7 +5,9 @@ import HeaderBar from '@/components/header-bar'
 import BackBtn from '@/components/back-btn'
 import SvgIcon from '@/icons/svg-icon'
 import { $t } from '@/utils/index'
-import { getReadingBook, getReadingChapters, deleteReadingChapter } from '@/request/reading'
+import { getReadingBook, getReadingChapters, deleteReadingChapter, getReadingBookFileUrl, uploadReadingBookCover } from '@/request/reading'
+import { generatePdfCover } from '@/utils/reading-pdf'
+import { toast } from 'sonner'
 import type { ReadingBookType, ReadingChapterType, ReadingChapterDetailType } from '@/type/reading'
 import AddChapterDialog from '../components/add-chapter-dialog'
 
@@ -39,6 +41,7 @@ export default function Page() {
     const [isEditState, setIsEditState] = useState(false)
     const [chapterDialogVisible, setChapterDialogVisible] = useState(false)
     const [loading, setLoading] = useState(true)
+    const [generatingCover, setGeneratingCover] = useState(false)
 
     const getDetail = () => {
         Promise.all([
@@ -58,6 +61,29 @@ export default function Page() {
         setLoading(true)
         getDetail()
     }, [readingBookId])
+
+    const makePdfCover = async () => {
+        if (!book?.file) return
+        setGeneratingCover(true)
+        try {
+            const response = await fetch(getReadingBookFileUrl(readingBookId))
+            if (!response.ok) throw new Error('file fetch failed')
+            const cover = await generatePdfCover(await response.blob(), book.file.fileName)
+            if (!cover) throw new Error('cover render failed')
+            const res: any = await uploadReadingBookCover({ readingBookId, file: cover })
+            setBook(pre => pre ? {
+                ...pre,
+                hasCover: true,
+                coverUrl: undefined,
+                coverUpdate: res?.payload?.coverUpdate,
+            } : pre)
+            toast.success($t('reading.cover_success'))
+        } catch {
+            toast.error($t('reading.cover_failed'))
+        } finally {
+            setGeneratingCover(false)
+        }
+    }
 
     const handleChapterAdded = (chapter: ReadingChapterDetailType) => {
         const { content, ...meta } = chapter
@@ -118,6 +144,40 @@ export default function Page() {
                 leftContent={<BackBtn path='/reading'></BackBtn>}
                 rightContent={
                     <div className='flex items-center gap-3'>
+                        {book?.file &&
+                            <>
+                                {((book.file.contentType || '').includes('pdf') || /\.pdf$/i.test(book.file.fileName || '')) &&
+                                    <>
+                                    <button
+                                        type='button'
+                                        onClick={makePdfCover}
+                                        disabled={generatingCover}
+                                        className='flex items-center bg-surface border border-[#3498DB]/50 text-[#21618C] rounded-lg h-fit py-[7px] px-3 text-sm font-medium shadow-sm hover:bg-[#EAF3FB] hover:border-[#3498DB] active:scale-95 transition-all disabled:opacity-50'
+                                    >
+                                        <SvgIcon width={16} height={16} name='upload' color='#21618C'></SvgIcon>
+                                        <span className='ml-2'>{generatingCover ? $t('reading.cover_generating') : $t('reading.use_pdf_cover')}</span>
+                                    </button>
+                                    <a
+                                        href={getReadingBookFileUrl(readingBookId)}
+                                        target='_blank'
+                                        rel='noopener noreferrer'
+                                        className='flex items-center bg-primary text-[#fff] rounded-lg h-fit py-[7px] px-3 text-sm font-medium shadow-sm hover:brightness-105 active:scale-95 transition-all'
+                                    >
+                                        <SvgIcon width={16} height={16} name='reading' color='#fff'></SvgIcon>
+                                        <span className='ml-2'>{$t('reading.read_file')}</span>
+                                    </a>
+                                    </>
+                                }
+                                <a
+                                    href={getReadingBookFileUrl(readingBookId, true)}
+                                    download={book.file.fileName}
+                                    className='flex items-center bg-surface border border-[#3498DB]/50 text-[#21618C] rounded-lg h-fit py-[7px] px-3 text-sm font-medium shadow-sm hover:bg-[#EAF3FB] hover:border-[#3498DB] active:scale-95 transition-all'
+                                >
+                                    <SvgIcon width={16} height={16} name='download' color='#21618C'></SvgIcon>
+                                    <span className='ml-2'>{$t('reading.download_file')}</span>
+                                </a>
+                            </>
+                        }
                         {chapterList.length > 0 &&
                             <span onClick={toggleEditState} className='flex items-center cursor-pointer bg-surface border border-[#3498DB]/50 text-[#21618C] rounded-lg h-fit py-[7px] px-3 text-sm font-medium shadow-sm hover:bg-[#EAF3FB] hover:border-[#3498DB] active:scale-95 transition-all'>
                                 <SvgIcon width={16} height={16} name='edit' color='#21618C'></SvgIcon>

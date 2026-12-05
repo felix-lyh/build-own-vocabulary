@@ -21,6 +21,70 @@ export const addReadingBook = ({ bookName, bookDesc = '', chapters }: AddReading
     });
 };
 
+// non-text files (PDF etc.) are streamed to MongoDB with the book in one request
+export const uploadReadingBookFile = ({ bookName, bookDesc = '', file }:{ bookName: string; bookDesc?: string; file: File }) => {
+    const formData = new FormData();
+    formData.append('bookName', bookName);
+    formData.append('bookDesc', bookDesc);
+    formData.append('file', file);
+    return request({
+        url: '/api/reading/file',
+        method: 'post',
+        data: formData,
+        timeout: 120000,
+    });
+};
+
+// resumable upload: one chunk at a time, server records which chunks arrived
+export const uploadReadingFileChunk = ({ uploadId, index, total, file, chunk, signal }:{
+    uploadId: string; index: number; total: number; file: File; chunk: Blob; signal?: AbortSignal
+}) => {
+    const formData = new FormData();
+    formData.append('uploadId', uploadId);
+    formData.append('index', String(index));
+    formData.append('total', String(total));
+    formData.append('fileName', file.name);
+    formData.append('contentType', file.type || 'application/octet-stream');
+    formData.append('size', String(file.size));
+    formData.append('lastModified', String(file.lastModified));
+    formData.append('chunk', chunk, `chunk-${index}`);
+    return request({
+        url: '/api/reading/upload',
+        method: 'post',
+        data: formData,
+        timeout: 60000,
+        signal,
+    });
+};
+
+export const getReadingUploadProgress = ({ uploadId }:{ uploadId: string }) => {
+    return request({
+        url: '/api/reading/upload',
+        method: 'get',
+        params: { uploadId },
+    });
+};
+
+export const completeReadingUpload = ({ uploadId, bookName, bookDesc = '' }:{ uploadId: string; bookName: string; bookDesc?: string }) => {
+    return request({
+        url: '/api/reading/upload',
+        method: 'put',
+        data: { uploadId, bookName, bookDesc },
+        timeout: 120000,
+    });
+};
+
+export const cancelReadingUpload = ({ uploadId }:{ uploadId: string }) => {
+    return request({
+        url: '/api/reading/upload',
+        method: 'delete',
+        params: { uploadId },
+    });
+};
+
+export const getReadingBookFileUrl = (readingBookId: string, download = false) =>
+    `/api/reading/file?readingBookId=${encodeURIComponent(readingBookId)}${download ? '&download=1' : ''}`;
+
 // query-param routes: the dev rewrite `/api/:path*` shadows dynamic api segments
 export const getReadingBook = (readingBookId: string) => {
     return request({

@@ -1,9 +1,18 @@
+export interface ReadingFileType {
+    fileId: string;
+    fileName: string;
+    contentType: string;
+    size: number;
+    upload: number;
+}
+
 export interface ReadingBookType {
     readingBookId: string;
     bookName: string;
     bookDesc: string;
     totalChapters: number;
     totalWords: number;
+    file?: ReadingFileType;
     hasCover?: boolean;
     coverUrl?: string;
     coverUpdate?: number;
@@ -30,6 +39,7 @@ export type AddReadingBookType = {
     bookName: string;
     bookDesc?: string;
     chapters: ParsedChapterType[];
+    file?: ReadingFileType;
 }
 
 export type UpdateReadingBookType = {

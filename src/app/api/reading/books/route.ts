@@ -1,5 +1,6 @@
 
-import { getDbPool } from '@/lib/mongodb';
+import { getDb, getDbPool } from '@/lib/mongodb';
+import { deleteReadingFiles } from '@/lib/reading-file';
 import { NextRequest, NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { paginate } from '@/lib/dbhandle';
@@ -73,6 +74,7 @@ export async function DELETE(req: NextRequest) {
             return NextResponse.json({ error: 'Invalid request there is no id' }, { status: 400 });
         }
         const db = await getDbPool();
+        await deleteReadingFiles(await getDb(), ids);
         await db.readingBooks.deleteMany({ readingBookId: { $in: ids } });
         await db.readingChapters.deleteMany({ readingBookId: { $in: ids } });
         await db.readingCovers.deleteMany({ readingBookId: { $in: ids } });

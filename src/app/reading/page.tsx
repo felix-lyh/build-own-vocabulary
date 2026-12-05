@@ -10,6 +10,7 @@ import {
     deleteReadingBookList,
     uploadReadingBookCover,
     resolveReadingBookCover,
+    getReadingBookFileUrl,
 } from '@/request/reading';
 import type { ReadingBookType } from '@/type/reading';
 import UploadBookDialog from './components/upload-book-dialog';
@@ -42,6 +43,8 @@ export default function Page() {
     const router = useRouter()
     const [page, setPage] = useState(1)
     const [bookVisible, setBookVisible] = useState(false)
+    const [uploadMode, setUploadMode] = useState<'custom' | 'file'>('custom')
+    const [uploadMenuOpen, setUploadMenuOpen] = useState(false)
     const [bookList, setBookList] = useState<ReadingBookType[]>([])
     const [selectedBookIds, setSelectedBookIds] = useState<string[]>([])
     const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([])
@@ -69,6 +72,21 @@ export default function Page() {
     const addBookCallBack = (book: ReadingBookType) => {
         if (!book?.readingBookId) return
         setBookList(pre => [book, ...pre])
+    }
+
+    const openBook = (book: ReadingBookType) => {
+        const isPdf = (book.file?.contentType || '').includes('pdf') || /\.pdf$/i.test(book.file?.fileName || '')
+        if (isPdf) {
+            window.open(getReadingBookFileUrl(book.readingBookId), '_blank', 'noopener,noreferrer')
+            return
+        }
+        router.push(`/reading/${book.readingBookId}`)
+    }
+
+    const openUpload = (mode: 'custom' | 'file') => {
+        setUploadMode(mode)
+        setUploadMenuOpen(false)
+        setBookVisible(true)
     }
 
     const pickCover = (readingBookId: string) => {
@@ -183,10 +201,32 @@ export default function Page() {
                             <span className='ml-2'>{isEditState ? $t('complete_btn') : $t('edit_btn')}</span>
                         </div>
                     }
-                    <div onClick={() => setBookVisible(true)} className='flex items-center cursor-pointer bg-gradient-to-r from-[#3498DB] to-[#21618C] rounded-xl text-[#fff] h-fit py-[9px] px-4 text-sm font-medium shadow-md shadow-[#3498DB]/30 hover:shadow-lg hover:brightness-105 active:scale-95 transition-all'>
-                        <SvgIcon width={18} height={18} name='addFile' color='#fff'></SvgIcon>
-                        <span className='ml-2'>{$t('reading.add_book')}</span>
-                    </div>
+                    <Popover open={uploadMenuOpen} onOpenChange={setUploadMenuOpen}>
+                        <PopoverTrigger asChild>
+                            <div className='flex items-center cursor-pointer bg-gradient-to-r from-[#3498DB] to-[#21618C] rounded-xl text-[#fff] h-fit py-[9px] px-4 text-sm font-medium shadow-md shadow-[#3498DB]/30 hover:shadow-lg hover:brightness-105 active:scale-95 transition-all'>
+                                <SvgIcon width={18} height={18} name='addFile' color='#fff'></SvgIcon>
+                                <span className='ml-2'>{$t('reading.add_book')}</span>
+                            </div>
+                        </PopoverTrigger>
+                        <PopoverContent align='end' className='w-fit py-[6px] px-0'>
+                            <ul className='min-w-[210px]'>
+                                <li
+                                    className='cursor-pointer px-[12px] py-2 hover:bg-surface-muted rounded-md'
+                                    onClick={() => openUpload('custom')}
+                                >
+                                    <div className='text-sm font-medium text-app-fg'>{$t('reading.upload.custom')}</div>
+                                    <div className='mt-0.5 text-xs text-app-fg-muted'>{$t('reading.upload.custom_desc')}</div>
+                                </li>
+                                <li
+                                    className='cursor-pointer px-[12px] py-2 hover:bg-surface-muted rounded-md'
+                                    onClick={() => openUpload('file')}
+                                >
+                                    <div className='text-sm font-medium text-app-fg'>{$t('reading.upload.files')}</div>
+                                    <div className='mt-0.5 text-xs text-app-fg-muted'>{$t('reading.upload.files_desc')}</div>
+                                </li>
+                            </ul>
+                        </PopoverContent>
+                    </Popover>
                 </div>
             </div>
             {isEditState && bookList.length > 0 &&
@@ -215,7 +255,7 @@ export default function Page() {
                             return (
                             <li
                                 key={book.readingBookId}
-                                onClick={() => router.push(`/reading/${book.readingBookId}`)}
+                                onClick={() => openBook(book)}
                                 onDragOver={(e) => handleRowDragOver(e, book.readingBookId)}
                                 onDragLeave={(e) => handleRowDragLeave(e, book.readingBookId)}
                                 onDrop={(e) => handleRowDrop(e, book.readingBookId)}
@@ -296,7 +336,7 @@ export default function Page() {
                     </ul>
                     :
                     !loading &&
-                    <div onClick={() => setBookVisible(true)} className="group mt-[65px] bg-surface/50 border-2 border-dashed border-app-border rounded-xl flex flex-col items-center justify-center p-8 text-center hover:bg-accent-soft/20 hover:border-[#2EB7A3] transition-all cursor-pointer">
+                    <div onClick={() => openUpload('custom')} className="group mt-[65px] bg-surface/50 border-2 border-dashed border-app-border rounded-xl flex flex-col items-center justify-center p-8 text-center hover:bg-accent-soft/20 hover:border-[#2EB7A3] transition-all cursor-pointer">
                         <div className="w-16 h-16 rounded-full bg-accent-soft flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
                             <SvgIcon width={32} height={32} name='addFile' color='#2EB7A3'></SvgIcon>
                         </div>
@@ -306,6 +346,8 @@ export default function Page() {
                 }
             </div>
             <UploadBookDialog
+                key={uploadMode}
+                mode={uploadMode}
                 dialogVisible={bookVisible}
                 callbackData={addBookCallBack}
                 handleDialogVisible={setBookVisible}>
