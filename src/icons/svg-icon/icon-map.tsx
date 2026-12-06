@@ -15,6 +15,7 @@ import sendIcon from '../svg/send-icon'
 import viewIcon from '../svg/view'
 import noViewIcon from '../svg/no-view'
 import upload from '../svg/upload'
+import download from '../svg/download'
 import edit from '../svg/edit'
 import completion from '../svg/completion';
 import circleMore from '../svg/circle-more';
@@ -40,6 +41,7 @@ export const iconMap = {
     viewIcon,
     noViewIcon,
     upload,
+    download,
     completion,
 };
 

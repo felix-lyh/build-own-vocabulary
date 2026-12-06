@@ -58,7 +58,7 @@ export default function addVocaDialog({ dialogVisible, bookId, chapterId, callba
         addVocabulary(query).then((res: any) => {
             firstInputRef.current?.focus()
             callbackData(res?.payload)
-            if (query.vocabulary) speakWithVoice(query.vocabulary)
+            if (query.vocabulary) speakWithVoice(query.examples || query.vocabulary)
         })
     };
     const handleOpenChange = (value: boolean) => {

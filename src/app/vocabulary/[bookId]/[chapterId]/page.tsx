@@ -12,6 +12,7 @@ import type { VocabularyDataType } from '@/type/vocabulary'
 import VocaCard from '../../components/voca-card';
 import { Checkbox } from '@/components/ui/checkbox';
 import AlertDialogTemplate from '@/components/alert-dialog-template';
+import KokoroSpeechControl from '@/components/kokoro-speech-control';
 export default function Page() {
     const params = useParams()
     const bookId = params.bookId as string
@@ -102,6 +103,19 @@ export default function Page() {
                     <button disabled={!selectVocaIds.length} onClick={handleDeleteSelected} className='bg-red-500 hover:bg-red-600 disabled:opacity-40 text-white rounded-xl py-[7px] px-4 text-sm font-medium shadow-sm active:scale-95 transition-all'>
                         {$t('delete_btn')}{selectVocaIds.length ? ` (${selectVocaIds.length})` : ''}
                     </button>
+                </div>
+            }
+            {vocaList.length > 0 &&
+                <div className='flex items-center justify-between gap-3 mt-4 px-1 sm:px-0 sm:ml-[25px] sm:mr-8'>
+                    <span className='text-xs text-app-fg-muted'>{vocaList.length} {$t('words')}</span>
+                    <KokoroSpeechControl
+                        variant='button'
+                        tone='teal'
+                        label={$t('tts.vocabulary.read_all')}
+                        text={vocaList
+                            .map((voca) => [voca.vocabulary, voca.examples].filter(Boolean).join('. '))
+                            .join('\n')}
+                    />
                 </div>
             }
             <div className='flex flex-wrap my-[20px] px-1 sm:px-0 sm:ml-[25px] gap-3 sm:gap-4'>

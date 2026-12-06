@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { $t } from '@/utils/index';
 import HeaderBar from '@/components/header-bar';
 import BackBtn from '@/components/back-btn';
+import KokoroSpeechControl from '@/components/kokoro-speech-control';
+import { useSaveShortcut, useSaveShortcutLabel } from '@/client-system';
 import { getWork, updateWork } from '@/request/writing';
 import type { WorkType } from '@/type/writing'
 import { useParams } from 'next/navigation';
@@ -16,6 +18,7 @@ export default function Page() {
     const [content, setContent] = useState('')
     const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
     const [savedAt, setSavedAt] = useState<number>(0)
+    const saveShortcutLabel = useSaveShortcutLabel()
     const contentRef = useRef(content)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     contentRef.current = content
@@ -31,17 +34,8 @@ export default function Page() {
         })
     }, [workId, saveStatus])
 
-    // Ctrl+S / Cmd+S to save
-    useEffect(() => {
-        const onKeyDown = (e: KeyboardEvent) => {
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-                e.preventDefault()
-                handleSave()
-            }
-        }
-        window.addEventListener('keydown', onKeyDown)
-        return () => window.removeEventListener('keydown', onKeyDown)
-    }, [handleSave])
+    // Ctrl+S / Cmd+S to save, with the label matching the current platform
+    useSaveShortcut(handleSave)
 
     useEffect(() => {
         getWork(workId).then((res: any) => {
@@ -74,7 +68,14 @@ export default function Page() {
                 needLogo={true}
                 leftContent={<BackBtn path='/writing'></BackBtn>}
                 rightContent={
-                    <div className='flex items-center gap-4'>
+                    <div className='flex flex-wrap items-center justify-end gap-3'>
+                        <KokoroSpeechControl
+                            variant='button'
+                            tone='violet'
+                            label={$t('tts.writing.read_draft')}
+                            text={content}
+                            disabled={!content.trim()}
+                        />
                         <span className={`text-xs ${saveStatus === 'saved' ? 'text-accent-strong' : saveStatus === 'dirty' ? 'text-amber-500' : 'text-app-fg-muted'}`}>
                             {statusText[saveStatus]}
                             {saveStatus === 'saved' && savedAt ? ` ${new Date(savedAt).toLocaleTimeString()}` : ''}
@@ -83,7 +84,7 @@ export default function Page() {
                             onClick={handleSave}
                             className='bg-gradient-to-r from-[#8B5CF6] to-[#6D28D9] rounded-lg text-sm text-[#fff] py-[8px] px-[10px] cursor-pointer shadow-md shadow-[#8B5CF6]/30 hover:brightness-105 active:scale-95 transition-all'
                         >
-                            {$t('common.save')} (Ctrl+S)
+                            {$t('common.save')} ({saveShortcutLabel})
                         </span>
                     </div>
                 }

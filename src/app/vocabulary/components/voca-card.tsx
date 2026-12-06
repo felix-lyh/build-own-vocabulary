@@ -1,7 +1,9 @@
 "use client";
 import { useState } from 'react'
+import { BookOpen } from 'lucide-react'
 import type { VocabularyDataType } from '@/type/vocabulary'
 import PlayVoice from "@/components/play-voice";
+import KokoroSpeechControl from "@/components/kokoro-speech-control";
 import SvgIcon from "@/icons/svg-icon";
 import {
     Popover,
@@ -41,6 +43,7 @@ export default function VocabularyCard(props: PropType) {
     const definitions = modelValue.definitions ?? []
     const firstDefinition = definitions[0] || ''
     const extraCount = Math.max(0, definitions.length - 1)
+    const speechText = [modelValue.vocabulary, modelValue.examples].filter(Boolean).join('. ')
 
     const handleCheck = ({ selectType = "multi", checked, id }: { selectType?: "single" | "multi", checked: boolean, id: string }) => {
         props.onSelectChange({ selectType, checked, id })
@@ -85,7 +88,19 @@ export default function VocabularyCard(props: PropType) {
             exitWin.focus();
         }
     }
-
+    const [exitDictWin, setExitDictWin] = useState<Window | null>(null)
+    const lookUpDict = () => {
+        const url = `https://www.oxfordlearnersdictionaries.com/definition/english/${props.vocabulary}`
+        if (!exitDictWin || exitDictWin.closed) {
+            setExitDictWin(window.open(
+                url,
+                'oxfordDictWindow'
+            ));
+        } else {
+            exitDictWin.location.href = url;
+            // exitDictWin.focus();
+        }
+    }
     return (
         <>
             <div className="w-full sm:w-[47%] lg:w-[30%] min-w-0 bg-surface rounded-2xl border border-app-border shadow-[0_2px_10px_rgba(29,43,41,0.04)] p-4 sm:p-5 overflow-hidden hover:shadow-[0_12px_28px_rgba(26,188,156,0.14)] hover:border-[#1ABC9C]/30 hover:-translate-y-0.5 transition-all duration-300">
@@ -118,8 +133,16 @@ export default function VocabularyCard(props: PropType) {
                 {/* word + pronunciation */}
                 <div className='flex items-center justify-between gap-2'>
                     <span className='text-2xl font-headline-lg font-bold text-app-fg break-all leading-tight'>{modelValue.vocabulary}</span>
-                    <div className='shrink-0 w-10 h-10 rounded-full bg-accent-soft text-[#1ABC9C] flex items-center justify-center hover:bg-theme hover:text-white transition-colors'>
-                        <PlayVoice needInitVoice={false} voiceValue={modelValue.vocabulary} />
+                    <div className='flex shrink-0 items-center gap-1'>
+                        <div className='w-10 h-10 rounded-full bg-accent-soft text-[#1ABC9C] flex items-center justify-center hover:bg-theme hover:text-white transition-colors'>
+                            <PlayVoice needInitVoice={false} voiceValue={modelValue.vocabulary} />
+                        </div>
+                        <KokoroSpeechControl
+                            text={speechText}
+                            variant='compact'
+                            label={$t('tts.vocabulary.read_card')}
+                            showSettings={false}
+                        />
                     </div>
                 </div>
 
@@ -184,12 +207,15 @@ export default function VocabularyCard(props: PropType) {
                 </div>
 
                 {/* footer: More button */}
-                <div className='mt-3 pt-2.5 border-t border-app-border/50 flex justify-end'>
+                <div className='mt-3 pt-2.5 border-t border-app-border/50 flex justify-between items-center gap-2 text-app-fg-muted text-[12px]'>
+                    <span className='flex items-center gap-1 text-theme hover:text-white cursor-pointer' title={$t('look_up_dictionary')} onClick={lookUpDict} >
+                        <BookOpen size={25} strokeWidth={2} aria-hidden="true" />
+                    </span>
                     <button
                         onClick={() => setDetailOpen(true)}
                         className={cn(
                             "inline-flex items-center gap-1 text-[12px] font-medium rounded-full px-3 py-1.5 transition-colors",
-                            "text-[#1ABC9C] bg-[#1ABC9C]/10 hover:bg-[#1ABC9C] hover:text-white"
+                            "text-theme bg-theme/10 hover:bg-theme hover:text-white"
                         )}
                     >
                         {$t('vocabulary_detail')}
@@ -206,8 +232,16 @@ export default function VocabularyCard(props: PropType) {
 
                     {/* Word header */}
                     <div className="flex items-center gap-3 pb-4 border-b border-app-border">
-                        <div className='w-12 h-12 rounded-full bg-accent-soft text-[#1ABC9C] flex items-center justify-center shrink-0'>
-                            <PlayVoice needInitVoice={false} voiceValue={modelValue.vocabulary} />
+                        <div className='flex items-center gap-2 shrink-0'>
+                            <div className='w-12 h-12 rounded-full bg-accent-soft text-[#1ABC9C] flex items-center justify-center'>
+                                <PlayVoice needInitVoice={false} voiceValue={modelValue.vocabulary} />
+                            </div>
+                            <KokoroSpeechControl
+                                text={speechText}
+                                variant='compact'
+                                label={$t('tts.vocabulary.read_card')}
+                                showSettings={false}
+                            />
                         </div>
                         <div className="flex-1 min-w-0">
                             <h2 className="text-2xl font-headline-lg font-bold text-app-fg break-all leading-tight">

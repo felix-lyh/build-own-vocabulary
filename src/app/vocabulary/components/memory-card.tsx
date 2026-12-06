@@ -2,6 +2,7 @@
 import SvgIcon from "@/icons/svg-icon";
 import { useState } from "react";
 import PlayVoice from "@/components/play-voice";
+import KokoroSpeechControl from "@/components/kokoro-speech-control";
 import type { VocabularyDataType } from '@/type/vocabulary'
 import {$t, copyText } from '@/utils/index'
 interface PropType extends VocabularyDataType{
@@ -34,7 +35,17 @@ export default function MemoryCard(modelValue: PropType) {
                 <span className="mr-[15px] cursor-pointer" onClick={handleViewBtn}>
                     { isview ? <SvgIcon width={20} name="viewIcon"/> : <SvgIcon width={20} name="noViewIcon"/> }
                 </span>
-                { modelValue.vocabulary && <PlayVoice voiceValue={modelValue.vocabulary} /> }
+                { modelValue.vocabulary && (
+                    <div className='flex items-center gap-1'>
+                        <PlayVoice voiceValue={modelValue.vocabulary} />
+                        <KokoroSpeechControl
+                            text={modelValue.vocabulary}
+                            variant='compact'
+                            label={$t('tts.vocabulary.read_word')}
+                            showSettings={false}
+                        />
+                    </div>
+                ) }
             </div>
             <div className="text-[18px] cursor-context-menu" onClick={()=>copyText(modelValue.vocabulary)}>
                 {modelValue.vocabulary}
