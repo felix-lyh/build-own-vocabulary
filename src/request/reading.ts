@@ -1,5 +1,5 @@
 import request from './index';
-import type { AddReadingBookType, UpdateReadingBookType, UpdateReadingChapterType } from '@/type/reading';
+import type { AddReadingAnnotationType, AddReadingBookType, UpdateReadingBookType, UpdateReadingChapterType } from '@/type/reading';
 
 /**
  * Manage reading books
@@ -192,5 +192,43 @@ export const deleteReadingChapter = ({ readingBookId, readingChapterId }:{ readi
         url: '/api/reading/chapter',
         method: 'delete',
         data: { readingBookId, readingChapterId },
+    });
+};
+
+/**
+ * Deep-reading annotations
+ */
+
+export const getReadingAnnotations = (readingBookId: string, readingChapterId: string) => {
+    return request({
+        url: '/api/reading/annotation',
+        method: 'get',
+        params: { readingBookId, readingChapterId },
+    });
+};
+
+export const addReadingAnnotation = (data: AddReadingAnnotationType) => {
+    return request({
+        url: '/api/reading/annotation',
+        method: 'post',
+        data,
+    });
+};
+
+export const updateReadingAnnotation = ({ annotationId, color, note }:{
+    annotationId: string; color?: string; note?: string
+}) => {
+    return request({
+        url: '/api/reading/annotation',
+        method: 'put',
+        data: { annotationId, color, note },
+    });
+};
+
+export const deleteReadingAnnotation = (annotationId: string) => {
+    return request({
+        url: '/api/reading/annotation',
+        method: 'delete',
+        params: { annotationId },
     });
 };

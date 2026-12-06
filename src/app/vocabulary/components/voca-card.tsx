@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { BookOpen } from 'lucide-react'
 import type { VocabularyDataType } from '@/type/vocabulary'
 import PlayVoice from "@/components/play-voice";
+import KokoroSpeechControl from "@/components/kokoro-speech-control";
 import SvgIcon from "@/icons/svg-icon";
 import {
     Popover,
@@ -42,6 +43,7 @@ export default function VocabularyCard(props: PropType) {
     const definitions = modelValue.definitions ?? []
     const firstDefinition = definitions[0] || ''
     const extraCount = Math.max(0, definitions.length - 1)
+    const speechText = [modelValue.vocabulary, modelValue.examples].filter(Boolean).join('. ')
 
     const handleCheck = ({ selectType = "multi", checked, id }: { selectType?: "single" | "multi", checked: boolean, id: string }) => {
         props.onSelectChange({ selectType, checked, id })
@@ -131,8 +133,16 @@ export default function VocabularyCard(props: PropType) {
                 {/* word + pronunciation */}
                 <div className='flex items-center justify-between gap-2'>
                     <span className='text-2xl font-headline-lg font-bold text-app-fg break-all leading-tight'>{modelValue.vocabulary}</span>
-                    <div className='shrink-0 w-10 h-10 rounded-full bg-accent-soft text-[#1ABC9C] flex items-center justify-center hover:bg-theme hover:text-white transition-colors'>
-                        <PlayVoice needInitVoice={false} voiceValue={modelValue.vocabulary} />
+                    <div className='flex shrink-0 items-center gap-1'>
+                        <div className='w-10 h-10 rounded-full bg-accent-soft text-[#1ABC9C] flex items-center justify-center hover:bg-theme hover:text-white transition-colors'>
+                            <PlayVoice needInitVoice={false} voiceValue={modelValue.vocabulary} />
+                        </div>
+                        <KokoroSpeechControl
+                            text={speechText}
+                            variant='compact'
+                            label={$t('tts.vocabulary.read_card')}
+                            showSettings={false}
+                        />
                     </div>
                 </div>
 
@@ -222,8 +232,16 @@ export default function VocabularyCard(props: PropType) {
 
                     {/* Word header */}
                     <div className="flex items-center gap-3 pb-4 border-b border-app-border">
-                        <div className='w-12 h-12 rounded-full bg-accent-soft text-[#1ABC9C] flex items-center justify-center shrink-0'>
-                            <PlayVoice needInitVoice={false} voiceValue={modelValue.vocabulary} />
+                        <div className='flex items-center gap-2 shrink-0'>
+                            <div className='w-12 h-12 rounded-full bg-accent-soft text-[#1ABC9C] flex items-center justify-center'>
+                                <PlayVoice needInitVoice={false} voiceValue={modelValue.vocabulary} />
+                            </div>
+                            <KokoroSpeechControl
+                                text={speechText}
+                                variant='compact'
+                                label={$t('tts.vocabulary.read_card')}
+                                showSettings={false}
+                            />
                         </div>
                         <div className="flex-1 min-w-0">
                             <h2 className="text-2xl font-headline-lg font-bold text-app-fg break-all leading-tight">

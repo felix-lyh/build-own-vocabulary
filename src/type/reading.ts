@@ -35,6 +35,32 @@ export interface ReadingChapterDetailType extends ReadingChapterType {
     content: string;
 }
 
+// deep-reading annotation: offsets are relative to the rendered paragraph text
+export interface ReadingAnnotationType {
+    annotationId: string;
+    readingBookId: string;
+    readingChapterId: string;
+    paragraphIndex: number;
+    start: number;
+    end: number;
+    text: string;
+    color: string;
+    note: string;
+    createTime: number;
+    update: number;
+}
+
+export type AddReadingAnnotationType = {
+    readingBookId: string;
+    readingChapterId: string;
+    paragraphIndex: number;
+    start: number;
+    end: number;
+    text: string;
+    color: string;
+    note?: string;
+}
+
 export type AddReadingBookType = {
     bookName: string;
     bookDesc?: string;

@@ -15,6 +15,7 @@ const collectionList = [
     'readingChapters',
     'readingCovers',
     'readingUploadParts',
+    'readingAnnotations',
 ] as const;
 
 type CollectionName = typeof collectionList[number];

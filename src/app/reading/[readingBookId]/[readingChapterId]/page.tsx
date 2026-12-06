@@ -1,13 +1,18 @@
 "use client"
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import HeaderBar from '@/components/header-bar'
 import BackBtn from '@/components/back-btn'
 import SvgIcon from '@/icons/svg-icon'
+import AnnotationDrawer from '@/app/reading/components/annotation-drawer'
+import KokoroSpeechControl from '@/components/kokoro-speech-control'
 import { $t } from '@/utils/index'
-import { getReadingChapter, getReadingChapters } from '@/request/reading'
+import { getReadingChapter, getReadingChapters, getReadingAnnotations } from '@/request/reading'
 import { stripInlineMarkdown } from '@/utils/reading'
-import type { ReadingChapterDetailType, ReadingChapterType } from '@/type/reading'
+import { HIGHLIGHT_COLORS, readSelectedParagraphText } from '@/utils/reading-annotation'
+import type { ReadingAnnotationType, ReadingChapterDetailType, ReadingChapterType } from '@/type/reading'
+import { toast } from 'sonner'
 
 export default function Page() {
     const params = useParams()
@@ -19,6 +24,8 @@ export default function Page() {
     const [chapterList, setChapterList] = useState<ReadingChapterType[]>([])
     const [progress, setProgress] = useState(0)
     const [loading, setLoading] = useState(true)
+    const [annotations, setAnnotations] = useState<ReadingAnnotationType[]>([])
+    const [draft, setDraft] = useState<ReadingAnnotationType | null>(null)
 
     useEffect(() => {
         setLoading(true)
@@ -39,9 +46,47 @@ export default function Page() {
     }, [readingBookId, readingChapterId])
 
     useEffect(() => {
+        setAnnotations([])
+        setDraft(null)
+        getReadingAnnotations(readingBookId, readingChapterId)
+            .then((res: any) => setAnnotations(res?.payload || []))
+            .catch(() => setAnnotations([]))
+    }, [readingBookId, readingChapterId])
+
+    useEffect(() => {
         if (scrollRef.current) scrollRef.current.scrollTop = 0
         setProgress(0)
     }, [readingChapterId])
+
+    // a text selection inside one paragraph opens the note drawer
+    useEffect(() => {
+        const handleSelection = () => {
+            const selected = readSelectedParagraphText()
+            if (!selected) return
+            const overlap = annotations.find(item =>
+                item.paragraphIndex === selected.paragraphIndex &&
+                selected.start < item.end && selected.end > item.start
+            )
+            if (overlap) {
+                toast.info($t('reading.annotation.overlap'))
+                setDraft(overlap)
+            } else {
+                setDraft({
+                    annotationId: '',
+                    readingBookId,
+                    readingChapterId,
+                    ...selected,
+                    color: HIGHLIGHT_COLORS[0],
+                    note: '',
+                    createTime: 0,
+                    update: 0,
+                })
+            }
+            window.getSelection()?.removeAllRanges()
+        }
+        document.addEventListener('mouseup', handleSelection)
+        return () => document.removeEventListener('mouseup', handleSelection)
+    }, [annotations, readingBookId, readingChapterId])
 
     const paragraphs = useMemo(() => {
         return (chapter?.content || '')
@@ -49,6 +94,34 @@ export default function Page() {
             .map(paragraph => stripInlineMarkdown(paragraph).trim())
             .filter(Boolean)
     }, [chapter])
+
+    const renderParagraph = (paragraph: string, index: number): ReactNode[] => {
+        const valid = annotations
+            .filter(item => item.paragraphIndex === index &&
+                item.start >= 0 && item.end <= paragraph.length && item.start < item.end &&
+                paragraph.slice(item.start, item.end) === item.text)
+            .sort((a, b) => a.start - b.start)
+        const nodes: ReactNode[] = []
+        let cursor = 0
+        valid.forEach(annotation => {
+            if (annotation.start < cursor) return
+            if (annotation.start > cursor) nodes.push(paragraph.slice(cursor, annotation.start))
+            nodes.push(
+                <mark
+                    key={annotation.annotationId}
+                    style={{ backgroundColor: annotation.color }}
+                    onClick={() => setDraft(annotation)}
+                    title={annotation.note || undefined}
+                    className='cursor-pointer rounded-sm px-0.5 text-inherit'
+                >
+                    {paragraph.slice(annotation.start, annotation.end)}
+                </mark>
+            )
+            cursor = annotation.end
+        })
+        if (cursor < paragraph.length) nodes.push(paragraph.slice(cursor))
+        return nodes
+    }
 
     const readMinutes = Math.max(1, Math.ceil((chapter?.wordCount || 0) / 300))
     const currentIndex = chapterList.findIndex(item => item.readingChapterId === readingChapterId)
@@ -68,10 +141,20 @@ export default function Page() {
                 needLogo={true}
                 leftContent={<BackBtn path={`/reading/${readingBookId}`}></BackBtn>}
                 rightContent={
-                    chapter &&
-                    <span className='text-xs text-app-fg-muted'>
-                        {chapter.wordCount} {$t('reading.word_unit')}
-                    </span>
+                    <div className='flex items-center gap-3'>
+                        <KokoroSpeechControl
+                            variant='button'
+                            tone='blue'
+                            label={$t('tts.reading.read_chapter')}
+                            text={paragraphs.join('\n')}
+                            disabled={!paragraphs.length}
+                        />
+                        {chapter &&
+                            <span className='text-xs text-app-fg-muted'>
+                                {chapter.wordCount} {$t('reading.word_unit')}
+                            </span>
+                        }
+                    </div>
                 }
             >
             </HeaderBar>
@@ -94,12 +177,15 @@ export default function Page() {
                             <div className='mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-app-fg-muted'>
                                 <span>{chapter.wordCount} {$t('reading.word_unit')}</span>
                                 <span>{$t('reading.read_time')} {readMinutes} {$t('reading.minutes')}</span>
+                                <span>{$t('reading.annotation.select_hint')}</span>
                             </div>
                         </header>
                         <div className='px-6 sm:px-10 py-8 text-[17px] leading-8 text-on-surface'>
                             {paragraphs.length ?
                                 paragraphs.map((paragraph, index) => (
-                                    <p key={index} className='mb-5 last:mb-0 whitespace-pre-line'>{paragraph}</p>
+                                    <p key={index} data-paragraph-index={index} className='mb-5 last:mb-0 whitespace-pre-line'>
+                                        {renderParagraph(paragraph, index)}
+                                    </p>
                                 ))
                                 :
                                 <p className='text-sm text-app-fg-muted'>{$t('reading.empty_content')}</p>
@@ -133,6 +219,16 @@ export default function Page() {
                     </div>
                 }
             </div>
+            <AnnotationDrawer
+                draft={draft}
+                onClose={() => setDraft(null)}
+                onSaved={saved => setAnnotations(previous => [
+                    ...previous.filter(item => item.annotationId !== saved.annotationId),
+                    saved,
+                ].sort((a, b) => a.paragraphIndex - b.paragraphIndex || a.start - b.start))}
+                onDeleted={annotationId => setAnnotations(previous =>
+                    previous.filter(item => item.annotationId !== annotationId))}
+            />
         </>
     )
 }
