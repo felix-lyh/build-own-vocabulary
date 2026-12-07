@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog"
 import { addVocabulary } from '@/request/vocabulary'
 import { $t } from '@/utils/index';
-import { playKokoroText } from '@/utils/kokoro-tts';
+import { speakSmart } from '@/utils/tts';
 interface PropType {
     dialogVisible: boolean,
     bookId: string,
@@ -58,7 +58,7 @@ export default function addVocaDialog({ dialogVisible, bookId, chapterId, callba
         addVocabulary(query).then((res: any) => {
             firstInputRef.current?.focus()
             callbackData(res?.payload)
-            if (query.vocabulary) void playKokoroText(query.examples || query.vocabulary, `add-voca-${Date.now()}`)
+            if (query.vocabulary) void speakSmart(query.examples || query.vocabulary, `add-voca-${Date.now()}`)
         })
     };
     const handleOpenChange = (value: boolean) => {

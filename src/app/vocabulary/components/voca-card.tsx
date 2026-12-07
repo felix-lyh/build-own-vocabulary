@@ -19,7 +19,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { $t, isOneWord } from '@/utils/index'
-import { playKokoroText } from '@/utils/kokoro-tts';
+import { speakSmart } from '@/utils/tts';
 import { deleteVocaList, updateVocabulary } from '@/request/vocabulary';
 import { cn } from '@/lib/utils';
 
@@ -173,7 +173,7 @@ export default function VocabularyCard(props: PropType) {
                                 }
                             }}
                         /> :
-                        <span onClick={() => modelValue.examples && void playKokoroText(modelValue.examples, `voca-example-${modelValue.id}`)} className='leading-relaxed cursor-pointer'>{modelValue.examples || $t('input_examples')}</span>
+                        <span onClick={() => modelValue.examples && void speakSmart(modelValue.examples, `voca-example-${modelValue.id}`)} className='leading-relaxed cursor-pointer'>{modelValue.examples || $t('input_examples')}</span>
                     }
                     <span onClick={() => setEditExample(!isEditExample)} className='hidden group-hover:block shrink-0 text-[#1ABC9C]'>
                         <SvgIcon name='edit' width={22} height={22} />

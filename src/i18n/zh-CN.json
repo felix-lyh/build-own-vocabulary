@@ -296,5 +296,7 @@
     "tts.vocabulary.read_card": "朗读单词与例句",
     "tts.vocabulary.read_word": "朗读单词",
     "tts.reading.read_chapter": "朗读本章",
-    "tts.writing.read_draft": "朗读文章"
+    "tts.writing.read_draft": "朗读文章",
+    "tts.engine": "语音引擎",
+    "tts.engine_native": "原生语音"
 }

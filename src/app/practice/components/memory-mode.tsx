@@ -4,7 +4,7 @@ import type { VocabularyDataType } from '@/type/vocabulary';
 import KokoroSpeechControl from '@/components/kokoro-speech-control';
 import SvgIcon from '@/icons/svg-icon';
 import { $t, copyText } from '@/utils/index';
-import { playKokoroText } from '@/utils/kokoro-tts';
+import { speakSmart } from '@/utils/tts';
 import { playSound } from '@/utils/sounds';
 
 interface PropType {
@@ -117,7 +117,7 @@ export default function MemoryMode({ words, onExit, onFinish }: PropType) {
                         )}
                         {
                             current?.examples &&
-                            <p className="mt-4 text-sm text-white/80 italic text-center leading-relaxed max-w-[85%] cursor-pointer" onClick={(e) => { e.stopPropagation(); void playKokoroText(current.examples, `practice-memory-example-${current.id ?? index}`) }}>
+                            <p className="mt-4 text-sm text-white/80 italic text-center leading-relaxed max-w-[85%] cursor-pointer" onClick={(e) => { e.stopPropagation(); void speakSmart(current.examples, `practice-memory-example-${current.id ?? index}`) }}>
                                 {current.examples}
                             </p>
                         }

@@ -95,6 +95,10 @@ export const KOKORO_VOICES: ReadonlyArray<{
 
 export const KOKORO_SPEEDS = [0.8, 1, 1.2, 1.5] as const;
 
+export function getKokoroRuntime(): "webgpu" | "wasm" {
+    return activeRuntime;
+}
+
 let cachedSettings: KokoroSettings | null = null;
 const settingsListeners = new Set<(settings: KokoroSettings) => void>();
 
@@ -105,6 +109,8 @@ let originalFetch: typeof window.fetch | null = null;
 let fetchPatched = false;
 
 let ttsPromise: Promise<KokoroTTSInstance> | null = null;
+let modelLoaded = false;
+let activeRuntime: "webgpu" | "wasm" = "wasm";
 type LoadProgressListener = (percent: number, file?: string) => void;
 const loadProgressListeners = new Set<LoadProgressListener>();
 
@@ -223,6 +229,27 @@ function emitLoadProgress(percent: number, file?: string) {
     loadProgressListeners.forEach((listener) => listener(percent, file));
 }
 
+let webGPUCheck: Promise<boolean> | null = null;
+
+export function hasWebGPU(): Promise<boolean> {
+    if (!webGPUCheck) {
+        webGPUCheck = (async () => {
+            if (typeof navigator === "undefined") return false;
+            const gpu = (navigator as Navigator & {
+                gpu?: { requestAdapter?: () => Promise<unknown> };
+            }).gpu;
+            if (!gpu || typeof gpu.requestAdapter !== "function") return false;
+
+            try {
+                return Boolean(await gpu.requestAdapter());
+            } catch {
+                return false;
+            }
+        })();
+    }
+    return webGPUCheck;
+}
+
 function loadKokoro(listener?: LoadProgressListener): Promise<KokoroTTSInstance> {
     if (listener) loadProgressListeners.add(listener);
 
@@ -230,16 +257,28 @@ function loadKokoro(listener?: LoadProgressListener): Promise<KokoroTTSInstance>
         patchModelFetch();
         ttsPromise = (async () => {
             const { KokoroTTS } = await import("kokoro-js");
-            const tts = await KokoroTTS.from_pretrained(MODEL_ID, {
-                dtype: "q8",
-                device: "wasm",
-                progress_callback: (progress) => {
-                    if (progress.status === "progress" && typeof progress.progress === "number") {
-                        emitLoadProgress(Math.round(progress.progress), progress.file);
-                    }
-                },
-            });
-            return tts as KokoroTTSInstance;
+            const progress_callback = (progress: {
+                status?: string;
+                progress?: number;
+                file?: string;
+            }) => {
+                if (progress.status === "progress" && typeof progress.progress === "number") {
+                    emitLoadProgress(Math.round(progress.progress), progress.file);
+                }
+            };
+
+            if (!(await hasWebGPU())) {
+                throw new Error("WebGPU is unavailable");
+            }
+
+            const tts = (await KokoroTTS.from_pretrained(MODEL_ID, {
+                device: "webgpu",
+                dtype: "fp32",
+                progress_callback,
+            })) as KokoroTTSInstance;
+            activeRuntime = "webgpu";
+            modelLoaded = true;
+            return tts;
         })().catch((error) => {
             ttsPromise = null;
             throw error;
@@ -250,6 +289,14 @@ function loadKokoro(listener?: LoadProgressListener): Promise<KokoroTTSInstance>
     if (!listener) return promise;
     return promise.finally(() => {
         loadProgressListeners.delete(listener);
+    });
+}
+
+export async function preloadKokoroModel() {
+    if (typeof window === "undefined" || ttsPromise) return;
+    if (!(await hasWebGPU())) return;
+    void loadKokoro().catch(() => {
+        // A failed preload is retried when the user actually requests speech.
     });
 }
 
@@ -469,7 +516,13 @@ export async function playKokoroText(
     const settings = { ...getStoredSettings(), ...settingsOverride };
     stopKokoroSpeech();
     const token = playbackToken;
-    setSpeechState({ status: "loading", activeId: id, progress: 0, message: "", needsGesture: false });
+    setSpeechState({
+        status: modelLoaded ? "generating" : "loading",
+        activeId: id,
+        progress: 0,
+        message: "",
+        needsGesture: false,
+    });
 
     try {
         const tts = await loadKokoro((percent, file) => {
@@ -477,6 +530,7 @@ export async function playKokoroText(
             setSpeechState({ status: "loading", progress: percent, message: file ?? "" });
         });
         if (token !== playbackToken) return;
+        setSpeechState({ status: "generating", progress: 0, message: "" });
 
         const chunks = chunkText(cleanText);
         if (!chunks.length) {
