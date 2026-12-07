@@ -20,7 +20,7 @@ jobs:
                   node-version: '20'
 
             - name: Install dependencies
-              run: npm install
+              run: npm install --onnxruntime-node-install-cuda=skip
 
             - name: Typecheck
               run: npx tsc --noEmit
@@ -42,11 +42,12 @@ jobs:
                   key: ${{ secrets.ECS_SSH_KEY }}
 
                   script: |
+                        set -e
                         cd /opt/build-own-vocabulary
-  
+
                         git fetch origin
                         git reset --hard origin/main
 
-                        docker compose down
                         docker compose build --no-cache
+                        docker compose down
                         docker compose up -d
