@@ -20,7 +20,7 @@ jobs:
                   node-version: '20'
 
             - name: Install dependencies
-              run: npm install
+              run: npm install --onnxruntime-node-install-cuda=skip
 
             - name: Typecheck
               run: npx tsc --noEmit
