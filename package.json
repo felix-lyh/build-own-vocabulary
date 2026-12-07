@@ -29,7 +29,6 @@
         "cookie": "^1.1.1",
         "i18next": "^24.2.3",
         "jsonwebtoken": "^9.0.3",
-        "kokoro-js": "^1.2.1",
         "lucide-react": "^0.518.0",
         "mammoth": "^1.13.0",
         "mongodb": "^6.13.1",
