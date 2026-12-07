@@ -4,6 +4,7 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
+    DialogFooter,
     DialogTitle
 } from "@/components/ui/dialog"
 import { Input } from '@/components/ui/input'
@@ -396,7 +397,7 @@ export default function UploadBookDialog({ mode, dialogVisible, callbackData, ha
     return (
         <Dialog open={dialogVisible} onOpenChange={(value) => handleDialogVisible(value)}>
             <DialogContent
-                className={`max-w-[90%] sm:max-w-[640px] ${fileDragging ? 'ring-2 ring-[#2EB7A3] ring-offset-2' : ''}`}
+                className={`max-w-[90%] sm:max-w-[640px] h-[90%] overflow-y-auto ${fileDragging ? 'ring-2 ring-[#2EB7A3] ring-offset-2' : ''}`}
                 onDragOver={handleDialogDragOver}
                 onDragLeave={handleDialogDragLeave}
                 onDrop={handleDialogDrop}
@@ -618,18 +619,20 @@ export default function UploadBookDialog({ mode, dialogVisible, callbackData, ha
                             placeholder={$t('reading.cover.url_ph')}
                         />
                     </div>
-                    
-                    <div className='flex justify-end items-center gap-[20px] mt-[20px]'>
-                        {activeMode === 'file' && binaryFile && uploadId && (uploading || (paused && uploadProgress < 100)) &&
-                            <Button type='button' onClick={uploading ? pauseUpload : runUpload}>
-                                {uploading ? $t('reading.upload.pause') : $t('reading.upload.resume')}
+                    <DialogFooter className='position-absolute bottom-0 left-0 right-0 bg-surface/80 backdrop-blur-[2px] border-t border-app-border mt-[20px] py-[15px] px-[20px]'>
+                        <div className='flex justify-end items-center gap-[20px] mt-[20px]'>
+                            {activeMode === 'file' && binaryFile && uploadId && (uploading || (paused && uploadProgress < 100)) &&
+                                <Button type='button' onClick={uploading ? pauseUpload : runUpload}>
+                                    {uploading ? $t('reading.upload.pause') : $t('reading.upload.resume')}
+                                </Button>
+                            }
+                            <Button onClick={() => handleDialogVisible(false)} type='button'>{$t('common.close')}</Button>
+                            <Button disabled={!bookName.trim() || submitting || uploading} type='submit'>
+                                {uploading ? $t('reading.upload.uploading') : $t('common.save')}
                             </Button>
-                        }
-                        <Button onClick={() => handleDialogVisible(false)} type='button'>{$t('common.close')}</Button>
-                        <Button disabled={!bookName.trim() || submitting || uploading} type='submit'>
-                            {uploading ? $t('reading.upload.uploading') : $t('common.save')}
-                        </Button>
-                    </div>
+                        </div>
+                    </DialogFooter>
+                    
                 </form>
             </DialogContent>
         </Dialog>
