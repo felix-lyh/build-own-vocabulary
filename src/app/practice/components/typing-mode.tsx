@@ -4,7 +4,7 @@ import type { VocabularyDataType } from '@/type/vocabulary';
 import SvgIcon from '@/icons/svg-icon';
 import { Input } from '@/components/ui/input';
 import { $t } from '@/utils/index';
-import { speakWithVoice } from '@/utils/tts';
+import { playKokoroText } from '@/utils/kokoro-tts';
 import { playSound, playTypeSound } from '@/utils/sounds';
 
 interface PropType {
@@ -111,7 +111,7 @@ export default function TypingMode({ words, onExit, onFinish }: PropType) {
                 </p>
                 {
                     !!current?.examples &&
-                    <p className="mt-4 text-sm text-app-fg-muted italic border-l-[3px] border-[#1ABC9C]/30 pl-3 leading-relaxed break-words cursor-pointer" onClick={() => speakWithVoice(current.examples)}>
+                    <p className="mt-4 text-sm text-app-fg-muted italic border-l-[3px] border-[#1ABC9C]/30 pl-3 leading-relaxed break-words cursor-pointer" onClick={() => void playKokoroText(current.examples, `practice-typing-example-${current.id ?? index}`)}>
                         {current.examples}
                     </p>
                 }

@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { BookOpen } from 'lucide-react'
 import type { VocabularyDataType } from '@/type/vocabulary'
-import PlayVoice from "@/components/play-voice";
 import KokoroSpeechControl from "@/components/kokoro-speech-control";
 import SvgIcon from "@/icons/svg-icon";
 import {
@@ -20,7 +19,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { $t, isOneWord } from '@/utils/index'
-import { speakWithVoice } from '@/utils/tts';
+import { playKokoroText } from '@/utils/kokoro-tts';
 import { deleteVocaList, updateVocabulary } from '@/request/vocabulary';
 import { cn } from '@/lib/utils';
 
@@ -134,9 +133,6 @@ export default function VocabularyCard(props: PropType) {
                 <div className='flex items-center justify-between gap-2'>
                     <span className='text-2xl font-headline-lg font-bold text-app-fg break-all leading-tight'>{modelValue.vocabulary}</span>
                     <div className='flex shrink-0 items-center gap-1'>
-                        <div className='w-10 h-10 rounded-full bg-accent-soft text-[#1ABC9C] flex items-center justify-center hover:bg-theme hover:text-white transition-colors'>
-                            <PlayVoice needInitVoice={false} voiceValue={modelValue.vocabulary} />
-                        </div>
                         <KokoroSpeechControl
                             text={speechText}
                             variant='compact'
@@ -177,7 +173,7 @@ export default function VocabularyCard(props: PropType) {
                                 }
                             }}
                         /> :
-                        <span onClick={() => modelValue.examples && speakWithVoice(modelValue.examples)} className='leading-relaxed cursor-pointer'>{modelValue.examples || $t('input_examples')}</span>
+                        <span onClick={() => modelValue.examples && void playKokoroText(modelValue.examples, `voca-example-${modelValue.id}`)} className='leading-relaxed cursor-pointer'>{modelValue.examples || $t('input_examples')}</span>
                     }
                     <span onClick={() => setEditExample(!isEditExample)} className='hidden group-hover:block shrink-0 text-[#1ABC9C]'>
                         <SvgIcon name='edit' width={22} height={22} />
@@ -233,9 +229,6 @@ export default function VocabularyCard(props: PropType) {
                     {/* Word header */}
                     <div className="flex items-center gap-3 pb-4 border-b border-app-border">
                         <div className='flex items-center gap-2 shrink-0'>
-                            <div className='w-12 h-12 rounded-full bg-accent-soft text-[#1ABC9C] flex items-center justify-center'>
-                                <PlayVoice needInitVoice={false} voiceValue={modelValue.vocabulary} />
-                            </div>
                             <KokoroSpeechControl
                                 text={speechText}
                                 variant='compact'

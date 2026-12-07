@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
 import type { VocabularyDataType } from '@/type/vocabulary';
-import PlayVoice from '@/components/play-voice';
+import KokoroSpeechControl from '@/components/kokoro-speech-control';
 import SvgIcon from '@/icons/svg-icon';
 import { $t, copyText } from '@/utils/index';
-import { speakWithVoice } from '@/utils/tts';
+import { playKokoroText } from '@/utils/kokoro-tts';
 import { playSound } from '@/utils/sounds';
 
 interface PropType {
@@ -80,8 +80,15 @@ export default function MemoryMode({ words, onExit, onFinish }: PropType) {
                             current?.SourceWeb &&
                             <a href={current.SourceWeb} target="_blank" onClick={(e) => e.stopPropagation()} className="absolute top-5 left-5 text-[11px] text-[#1ABC9C] bg-accent-soft rounded-full px-2.5 py-1 hover:bg-[#1ABC9C] hover:text-white transition-colors">{$t('vocabulary_data_source')}</a>
                         }
-                        <div onClick={(e) => e.stopPropagation()} className="absolute top-4 right-4 w-11 h-11 rounded-full bg-accent-soft text-[#1ABC9C] flex items-center justify-center hover:bg-[#1ABC9C] hover:text-white transition-colors">
-                            {current?.vocabulary && <PlayVoice needInitVoice={true} voiceValue={current.vocabulary} />}
+                        <div onClick={(e) => e.stopPropagation()} className="absolute top-4 right-4">
+                            {current?.vocabulary && (
+                                <KokoroSpeechControl
+                                    text={current.vocabulary}
+                                    variant='compact'
+                                    label={$t('tts.vocabulary.read_word')}
+                                    showSettings={false}
+                                />
+                            )}
                         </div>
                         <p className="text-3xl sm:text-4xl font-headline-lg font-black text-app-fg text-center break-all leading-snug cursor-context-menu" onClick={(e) => { e.stopPropagation(); copyText(current?.vocabulary || '') }}>
                             {current?.vocabulary}
@@ -110,7 +117,7 @@ export default function MemoryMode({ words, onExit, onFinish }: PropType) {
                         )}
                         {
                             current?.examples &&
-                            <p className="mt-4 text-sm text-white/80 italic text-center leading-relaxed max-w-[85%] cursor-pointer" onClick={(e) => { e.stopPropagation(); speakWithVoice(current.examples) }}>
+                            <p className="mt-4 text-sm text-white/80 italic text-center leading-relaxed max-w-[85%] cursor-pointer" onClick={(e) => { e.stopPropagation(); void playKokoroText(current.examples, `practice-memory-example-${current.id ?? index}`) }}>
                                 {current.examples}
                             </p>
                         }

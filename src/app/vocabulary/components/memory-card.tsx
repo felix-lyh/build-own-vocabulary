@@ -1,7 +1,6 @@
 "use client";
 import SvgIcon from "@/icons/svg-icon";
 import { useState } from "react";
-import PlayVoice from "@/components/play-voice";
 import KokoroSpeechControl from "@/components/kokoro-speech-control";
 import type { VocabularyDataType } from '@/type/vocabulary'
 import {$t, copyText } from '@/utils/index'
@@ -37,7 +36,6 @@ export default function MemoryCard(modelValue: PropType) {
                 </span>
                 { modelValue.vocabulary && (
                     <div className='flex items-center gap-1'>
-                        <PlayVoice voiceValue={modelValue.vocabulary} />
                         <KokoroSpeechControl
                             text={modelValue.vocabulary}
                             variant='compact'

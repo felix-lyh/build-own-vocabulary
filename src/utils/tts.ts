@@ -1,5 +1,10 @@
 "use client";
 
+// LEGACY / DISABLED: browser speechSynthesis voices (Chrome/system voices).
+// Kept for reference only. All app read-aloud actions now use the shared
+// Kokoro TTS engine in src/utils/kokoro-tts.ts and KokoroSpeechControl.
+// Do not import this module in new code.
+
 // import axios from "axios";
 
 export function getVoicesAsync() {
