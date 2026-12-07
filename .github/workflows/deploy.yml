@@ -40,6 +40,7 @@ jobs:
                   host: ${{ secrets.ECS_HOST }}
                   username: ${{ secrets.ECS_USERNAME }}
                   key: ${{ secrets.ECS_SSH_KEY }}
+                  command_timeout: 30m
 
                   script: |
                         set -e
@@ -48,6 +49,5 @@ jobs:
                         git fetch origin
                         git reset --hard origin/main
 
-                        docker compose build --no-cache
-                        docker compose down
-                        docker compose up -d
+                        docker compose build nextjs
+                        docker compose up -d --force-recreate nextjs nginx
