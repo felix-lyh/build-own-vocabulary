@@ -69,7 +69,7 @@ interface GeneratedAudio {
     samplingRate: number;
 }
 
-export const DEFAULT_KOKORO_SETTINGS: KokoroSettings = { voice: "af_heart", speed: 1 };
+export const DEFAULT_KOKORO_SETTINGS: KokoroSettings = { voice: "af_heart", speed: 1.5 };
 const DEFAULT_SETTINGS = DEFAULT_KOKORO_SETTINGS;
 const INITIAL_STATE: KokoroSpeechState = {
     status: "idle",
@@ -93,7 +93,7 @@ export const KOKORO_VOICES: ReadonlyArray<{
     gender: id.startsWith("af_") || id.startsWith("bf_") ? "female" : "male",
 }));
 
-export const KOKORO_SPEEDS = [0.8, 1, 1.2, 1.5] as const;
+export const KOKORO_SPEEDS = [1, 1.2, 1.5, 1.8, 2] as const;
 
 export function getKokoroRuntime(): "webgpu" | "wasm" {
     return activeRuntime;
@@ -107,17 +107,35 @@ const stateListeners = new Set<(state: KokoroSpeechState) => void>();
 
 let originalFetch: typeof window.fetch | null = null;
 let fetchPatched = false;
+let consoleFilterPatched = false;
+
+const BENIGN_ORT_WARNING_PATTERNS = [
+    "VerifyEachNodeIsAssignedToAnEp",
+    "Some nodes were not assigned to the preferred execution providers",
+    "Rerunning with verbose output on a non-minimal build",
+];
+
+type KokoroConfig = {
+    device: "webgpu" | "wasm";
+    dtype: "fp32" | "q8";
+};
 
 let ttsPromise: Promise<KokoroTTSInstance> | null = null;
 let modelLoaded = false;
 let activeRuntime: "webgpu" | "wasm" = "wasm";
+let activeConfig: KokoroConfig | null = null;
+const failedConfigs = new Set<string>();
 type LoadProgressListener = (percent: number, file?: string) => void;
 const loadProgressListeners = new Set<LoadProgressListener>();
 
 const audioCache = new Map<string, GeneratedAudio>();
 let audioElement: HTMLAudioElement | null = null;
 let currentObjectUrl: string | null = null;
+let pendingAudioUrls: string[] = [];
 let playbackToken = 0;
+let currentQueueToken = 0;
+let currentActiveId: string | null = null;
+let generationActive = false;
 
 function isVoiceId(value: unknown): value is KokoroVoiceId {
     return typeof value === "string" && (VOICE_IDS as readonly string[]).includes(value);
@@ -201,6 +219,10 @@ export function subscribeSpeechState(listener: (state: KokoroSpeechState) => voi
     };
 }
 
+export function getKokoroSpeechState(): KokoroSpeechState {
+    return speechState;
+}
+
 function patchModelFetch() {
     if (fetchPatched || typeof window === "undefined") return;
 
@@ -250,12 +272,65 @@ export function hasWebGPU(): Promise<boolean> {
     return webGPUCheck;
 }
 
+function configKey(config: KokoroConfig): string {
+    return `${config.device}:${config.dtype}`;
+}
+
+function suppressBenignOrtWarnings() {
+    if (consoleFilterPatched || typeof window === "undefined") return;
+    consoleFilterPatched = true;
+
+    for (const method of ["error", "warn"] as const) {
+        const original = console[method].bind(console);
+        console[method] = (...args: unknown[]) => {
+            const text = args
+                .map((arg) =>
+                    typeof arg === "string"
+                        ? arg
+                        : arg instanceof Error
+                          ? arg.message
+                          : ""
+                )
+                .join(" ");
+            if (BENIGN_ORT_WARNING_PATTERNS.some((pattern) => text.includes(pattern))) {
+                return;
+            }
+            original(...args);
+        };
+    }
+}
+
+async function configureOnnxLogging() {
+    if (typeof window === "undefined") return;
+    suppressBenignOrtWarnings();
+    try {
+        // onnxruntime-web ships typings, but its package exports map hides them from TS.
+        // @ts-expect-error - dynamic import resolves correctly at runtime.
+        const ort = (await import("onnxruntime-web")) as {
+            env: { logLevel: "error" };
+        };
+        ort.env.logLevel = "error";
+    } catch {
+        // ONNX runtime is optional until the model is actually loaded.
+    }
+    try {
+        const transformers = await import("@huggingface/transformers");
+        const onnxBackend = (transformers.env as unknown as {
+            backends?: { onnx?: { logLevel?: string } };
+        }).backends?.onnx;
+        if (onnxBackend) onnxBackend.logLevel = "error";
+    } catch {
+        // Logging config is optional.
+    }
+}
+
 function loadKokoro(listener?: LoadProgressListener): Promise<KokoroTTSInstance> {
     if (listener) loadProgressListeners.add(listener);
 
     if (!ttsPromise) {
         patchModelFetch();
         ttsPromise = (async () => {
+            await configureOnnxLogging();
             const { KokoroTTS } = await import("kokoro-js");
             const progress_callback = (progress: {
                 status?: string;
@@ -267,20 +342,44 @@ function loadKokoro(listener?: LoadProgressListener): Promise<KokoroTTSInstance>
                 }
             };
 
-            if (!(await hasWebGPU())) {
-                throw new Error("WebGPU is unavailable");
-            }
+            // The upstream fp16 model can output NaN samples on WebGPU, which sounds
+            // like noise. Use q8 first: it is ~92 MB instead of 163/326 MB and is
+            // stable. WebGPU fp32 is kept as a last-resort GPU option.
+            const webGpuAvailable = await hasWebGPU();
+            const configs: KokoroConfig[] = [];
+            if (webGpuAvailable) configs.push({ device: "webgpu", dtype: "q8" });
+            configs.push({ device: "wasm", dtype: "q8" });
+            if (webGpuAvailable) configs.push({ device: "webgpu", dtype: "fp32" });
 
-            const tts = (await KokoroTTS.from_pretrained(MODEL_ID, {
-                device: "webgpu",
-                dtype: "fp32",
-                progress_callback,
-            })) as KokoroTTSInstance;
-            activeRuntime = "webgpu";
-            modelLoaded = true;
-            return tts;
+            let lastError: unknown = null;
+            for (const config of configs) {
+                const key = configKey(config);
+                if (failedConfigs.has(key)) continue;
+                try {
+                    emitLoadProgress(0, config.dtype);
+                    const tts = (await KokoroTTS.from_pretrained(MODEL_ID, {
+                        ...config,
+                        progress_callback,
+                    })) as KokoroTTSInstance;
+                    activeRuntime = config.device;
+                    activeConfig = config;
+                    modelLoaded = true;
+                    return tts;
+                } catch (error) {
+                    lastError = error;
+                    failedConfigs.add(key);
+                    if (typeof console !== "undefined") {
+                        console.warn(
+                            `Kokoro ${config.device}/${config.dtype} failed, trying next option`,
+                            error
+                        );
+                    }
+                }
+            }
+            throw lastError ?? new Error("Unable to load the Kokoro model");
         })().catch((error) => {
             ttsPromise = null;
+            activeConfig = null;
             throw error;
         });
     }
@@ -294,7 +393,6 @@ function loadKokoro(listener?: LoadProgressListener): Promise<KokoroTTSInstance>
 
 export async function preloadKokoroModel() {
     if (typeof window === "undefined" || ttsPromise) return;
-    if (!(await hasWebGPU())) return;
     void loadKokoro().catch(() => {
         // A failed preload is retried when the user actually requests speech.
     });
@@ -349,12 +447,34 @@ function chunkText(text: string): string[] {
     return chunks;
 }
 
+function isAudioUsable(audio: Float32Array): boolean {
+    if (!audio.length) return false;
+
+    let peak = 0;
+    for (let index = 0; index < audio.length; index += 1) {
+        const sample = audio[index];
+        if (!Number.isFinite(sample)) return false;
+        peak = Math.max(peak, Math.abs(sample));
+    }
+    return peak > 1e-4;
+}
+
+function markActiveConfigFailed() {
+    if (!activeConfig) return;
+    failedConfigs.add(configKey(activeConfig));
+    ttsPromise = null;
+    modelLoaded = false;
+    activeConfig = null;
+    setSpeechState({ status: "loading", progress: 0, message: "retrying audio engine" });
+}
+
 async function generateChunk(
     tts: KokoroTTSInstance,
     chunk: string,
-    settings: KokoroSettings
+    settings: KokoroSettings,
+    config: KokoroConfig
 ): Promise<GeneratedAudio> {
-    const key = `${settings.voice}|${settings.speed}|${chunk}`;
+    const key = `${configKey(config)}|${settings.voice}|${settings.speed}|${chunk}`;
     const cached = audioCache.get(key);
     if (cached) return cached;
 
@@ -373,17 +493,6 @@ async function generateChunk(
         if (oldest !== undefined) audioCache.delete(oldest);
     }
     return generated;
-}
-
-function mergeAudio(parts: GeneratedAudio[]): GeneratedAudio {
-    const totalLength = parts.reduce((sum, part) => sum + part.audio.length, 0);
-    const merged = new Float32Array(totalLength);
-    let offset = 0;
-    parts.forEach((part) => {
-        merged.set(part.audio, offset);
-        offset += part.audio.length;
-    });
-    return { audio: merged, samplingRate: parts[0].samplingRate };
 }
 
 function encodeWav(audio: Float32Array, samplingRate: number): Blob {
@@ -430,19 +539,13 @@ function getAudioElement(): HTMLAudioElement {
             if (speechState.status === "playing") setSpeechState({ status: "paused" });
         });
         audioElement.addEventListener("ended", () => {
-            setSpeechState({
-                status: "idle",
-                activeId: null,
-                progress: 0,
-                message: "",
-                needsGesture: false,
-            });
             if (currentObjectUrl) {
                 URL.revokeObjectURL(currentObjectUrl);
                 currentObjectUrl = null;
             }
             audioElement?.removeAttribute("src");
             audioElement?.load();
+            void playNextQueued(currentQueueToken);
         });
         audioElement.addEventListener("error", () => {
             setSpeechState({ status: "error", message: "audio playback failed", needsGesture: false });
@@ -451,8 +554,78 @@ function getAudioElement(): HTMLAudioElement {
     return audioElement;
 }
 
+function revokePendingAudioUrls() {
+    pendingAudioUrls.forEach((url) => URL.revokeObjectURL(url));
+    pendingAudioUrls = [];
+}
+
+async function playNextQueued(token: number) {
+    if (token !== playbackToken) {
+        revokePendingAudioUrls();
+        return;
+    }
+
+    const url = pendingAudioUrls.shift();
+    if (!url) {
+        if (generationActive) {
+            setSpeechState({
+                status: "generating",
+                activeId: currentActiveId,
+                progress: speechState.progress,
+                needsGesture: false,
+            });
+            return;
+        }
+        currentActiveId = null;
+        setSpeechState({
+            status: "idle",
+            activeId: null,
+            progress: 0,
+            message: "",
+            needsGesture: false,
+        });
+        return;
+    }
+
+    currentObjectUrl = url;
+    const element = getAudioElement();
+    element.src = url;
+    element.currentTime = 0;
+    setSpeechState({ activeId: currentActiveId, progress: 100, needsGesture: false });
+
+    try {
+        await element.play();
+        if (token === playbackToken) setSpeechState({ status: "playing", needsGesture: false });
+    } catch (error) {
+        if (token !== playbackToken) return;
+        if (error instanceof Error && error.name === "NotAllowedError") {
+            setSpeechState({ status: "ready", needsGesture: true });
+            return;
+        }
+        setSpeechState({
+            status: "error",
+            message: error instanceof Error ? error.message : String(error),
+            needsGesture: false,
+        });
+    }
+}
+
+function enqueueAudioUrl(url: string, token: number) {
+    if (token !== playbackToken) {
+        URL.revokeObjectURL(url);
+        return;
+    }
+    pendingAudioUrls.push(url);
+    const element = getAudioElement();
+    if (!element.hasAttribute("src")) void playNextQueued(token);
+}
+
 export function stopKokoroSpeech() {
     playbackToken += 1;
+    currentQueueToken = playbackToken;
+    currentActiveId = null;
+    generationActive = false;
+    revokePendingAudioUrls();
     const element = getAudioElement();
     element.pause();
     if (element.hasAttribute("src")) {
@@ -481,9 +654,12 @@ export function pauseKokoroSpeech() {
 
 export async function resumeKokoroSpeech() {
     const element = getAudioElement();
-    if (!element.hasAttribute("src")) return;
+    if (!element.hasAttribute("src")) {
+        if (pendingAudioUrls.length) await playNextQueued(currentQueueToken);
+        return;
+    }
 
-    const token = playbackToken;
+    const token = currentQueueToken;
     try {
         await element.play();
         if (token === playbackToken) setSpeechState({ status: "playing", needsGesture: false });
@@ -505,17 +681,23 @@ export async function resumeKokoroSpeech() {
 export async function playKokoroText(
     text: string,
     id: string,
-    settingsOverride?: Partial<KokoroSettings>
-) {
+    settingsOverride?: Partial<KokoroSettings>,
+    options?: { silent?: boolean }
+): Promise<boolean> {
     const cleanText = text.trim();
     if (!cleanText) {
-        setSpeechState({ status: "error", activeId: id, message: "empty text", progress: 0 });
-        return;
+        if (!options?.silent) {
+            setSpeechState({ status: "error", activeId: id, message: "empty text", progress: 0 });
+        }
+        return false;
     }
 
     const settings = { ...getStoredSettings(), ...settingsOverride };
     stopKokoroSpeech();
     const token = playbackToken;
+    currentActiveId = id;
+    generationActive = true;
+    let queuedCount = 0;
     setSpeechState({
         status: modelLoaded ? "generating" : "loading",
         activeId: id,
@@ -524,63 +706,88 @@ export async function playKokoroText(
         needsGesture: false,
     });
 
+    const fail = (message: string) => {
+        if (token !== playbackToken) return false;
+        generationActive = false;
+        if (options?.silent) {
+            currentActiveId = null;
+            setSpeechState({
+                status: "idle",
+                activeId: null,
+                progress: 0,
+                message: "",
+                needsGesture: false,
+            });
+        } else {
+            setSpeechState({
+                status: "error",
+                activeId: id,
+                message,
+                progress: 0,
+                needsGesture: false,
+            });
+        }
+        return false;
+    };
+
     try {
-        const tts = await loadKokoro((percent, file) => {
+        let tts = await loadKokoro((percent, file) => {
             if (token !== playbackToken) return;
             setSpeechState({ status: "loading", progress: percent, message: file ?? "" });
         });
-        if (token !== playbackToken) return;
+        if (token !== playbackToken) return false;
         setSpeechState({ status: "generating", progress: 0, message: "" });
 
         const chunks = chunkText(cleanText);
-        if (!chunks.length) {
-            setSpeechState({ status: "error", message: "empty text", progress: 0 });
-            return;
-        }
+        if (!chunks.length) return fail("empty text");
 
-        const parts: GeneratedAudio[] = [];
         for (let index = 0; index < chunks.length; index += 1) {
-            const generated = await generateChunk(tts, chunks[index], settings);
-            if (token !== playbackToken) return;
-            parts.push(generated);
-            setSpeechState({
-                status: "generating",
-                progress: Math.round(((index + 1) / chunks.length) * 100),
-            });
-        }
-        if (token !== playbackToken) return;
+            let currentConfig = activeConfig ?? {
+                device: activeRuntime,
+                dtype: "q8" as const,
+            };
+            let generated: GeneratedAudio | null = null;
 
-        const merged = mergeAudio(parts);
-        const url = URL.createObjectURL(encodeWav(merged.audio, merged.samplingRate));
-        if (token !== playbackToken) {
-            URL.revokeObjectURL(url);
-            return;
-        }
+            // If one backend produces silent or NaN audio, invalidate it and retry
+            // the same chunk with the next available backend.
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+                generated = await generateChunk(tts, chunks[index], settings, currentConfig);
+                if (token !== playbackToken) return false;
+                if (isAudioUsable(generated.audio)) break;
 
-        currentObjectUrl = url;
-        const element = getAudioElement();
-        element.src = url;
-        element.currentTime = 0;
-        setSpeechState({ status: "ready", progress: 100, message: "", needsGesture: false });
-
-        try {
-            await element.play();
-            if (token === playbackToken) setSpeechState({ status: "playing" });
-        } catch (error) {
-            if (token !== playbackToken) return;
-            const name = error instanceof Error ? error.name : "";
-            if (name === "NotAllowedError") {
-                setSpeechState({ status: "ready", needsGesture: true });
-                return;
+                markActiveConfigFailed();
+                generated = null;
+                tts = await loadKokoro();
+                currentConfig = activeConfig ?? {
+                    device: activeRuntime,
+                    dtype: "q8" as const,
+                };
             }
-            throw error;
+
+            if (!generated) {
+                if (queuedCount > 0) {
+                    generationActive = false;
+                    return true;
+                }
+                return fail("generated audio was invalid");
+            }
+
+            // Start playback as soon as the first chunk is ready instead of
+            // waiting for every chunk and re-encoding the whole book into one WAV.
+            const url = URL.createObjectURL(encodeWav(generated.audio, generated.samplingRate));
+            enqueueAudioUrl(url, token);
+            queuedCount += 1;
+            setSpeechState({ progress: Math.round(((index + 1) / chunks.length) * 100) });
         }
+
+        if (token !== playbackToken) return false;
+        generationActive = false;
+        return queuedCount > 0 || fail("empty text");
     } catch (error) {
-        if (token !== playbackToken) return;
-        setSpeechState({
-            status: "error",
-            message: error instanceof Error ? error.message : String(error),
-            needsGesture: false,
-        });
+        if (queuedCount > 0 && token === playbackToken) {
+            generationActive = false;
+            return true;
+        }
+        return fail(error instanceof Error ? error.message : String(error));
     }
 }

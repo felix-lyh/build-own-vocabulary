@@ -6,7 +6,7 @@ import BackBtn from '@/components/back-btn'
 import SvgIcon from '@/icons/svg-icon'
 import { $t } from '@/utils/index'
 import { getReadingBook, getReadingChapters, deleteReadingChapter, getReadingBookFileUrl, uploadReadingBookCover } from '@/request/reading'
-import { generatePdfCover } from '@/utils/reading-pdf'
+import { generatePdfCover, isReadingBookPdf } from '@/utils/reading-pdf'
 import { toast } from 'sonner'
 import type { ReadingBookType, ReadingChapterType, ReadingChapterDetailType } from '@/type/reading'
 import AddChapterDialog from '../components/add-chapter-dialog'
@@ -146,7 +146,7 @@ export default function Page() {
                     <div className='flex items-center gap-3'>
                         {book?.file &&
                             <>
-                                {((book.file.contentType || '').includes('pdf') || /\.pdf$/i.test(book.file.fileName || '')) &&
+                                {isReadingBookPdf(book.file) &&
                                     <>
                                     <button
                                         type='button'
@@ -157,15 +157,14 @@ export default function Page() {
                                         <SvgIcon width={16} height={16} name='upload' color='#21618C'></SvgIcon>
                                         <span className='ml-2'>{generatingCover ? $t('reading.cover_generating') : $t('reading.use_pdf_cover')}</span>
                                     </button>
-                                    <a
-                                        href={getReadingBookFileUrl(readingBookId)}
-                                        target='_blank'
-                                        rel='noopener noreferrer'
+                                    <button
+                                        type='button'
+                                        onClick={() => router.push(`/reading/pdf/${readingBookId}`)}
                                         className='flex items-center bg-primary text-[#fff] rounded-lg h-fit py-[7px] px-3 text-sm font-medium shadow-sm hover:brightness-105 active:scale-95 transition-all'
                                     >
                                         <SvgIcon width={16} height={16} name='reading' color='#fff'></SvgIcon>
                                         <span className='ml-2'>{$t('reading.read_file')}</span>
-                                    </a>
+                                    </button>
                                     </>
                                 }
                                 <a

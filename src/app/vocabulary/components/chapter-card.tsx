@@ -20,6 +20,7 @@ import {
 
 import type { BookChapterType } from '@/type/chapter'
 import { updateChapter } from '@/request/vocabulary'
+import ExportVocabularyDialog from './export-vocabulary-dialog'
 
 import { $t } from '@/utils/index'
 interface ChapterCardProps extends BookChapterType {
@@ -33,6 +34,7 @@ interface ChapterCardProps extends BookChapterType {
 export default function ChapterCard({ bookId, chapterId, chapterName, chapterDesc, callback, isEditState = false, isChecked = false, onSelectChange, onUpdate }: ChapterCardProps) {
     const router = useRouter()
     const [editOpen, setEditOpen] = useState(false)
+    const [exportOpen, setExportOpen] = useState(false)
     const [draft, setDraft] = useState({ chapterName, chapterDesc })
     const firstInputRef = useRef<HTMLInputElement>(null)
 
@@ -74,6 +76,15 @@ export default function ChapterCard({ bookId, chapterId, chapterName, chapterDes
                 {chapterDesc && <p className="text-xs text-app-fg-muted mt-0.5 truncate">{chapterDesc}</p>}
             </div>
             <div className="flex items-center gap-3 shrink-0" onClick={(e) => e.stopPropagation()} >
+                <button
+                    type='button'
+                    title={$t('vocabulary.export')}
+                    aria-label={$t('vocabulary.export')}
+                    onClick={(e) => { e.stopPropagation(); setExportOpen(true) }}
+                    className='flex justify-center items-center cursor-pointer p-[8px] text-app-fg-muted hover:bg-theme hover:text-[#fff] rounded-[6px] transition-colors'
+                >
+                    <SvgIcon name='download' width={18} height={18}></SvgIcon>
+                </button>
                 <Popover>
                     <PopoverTrigger asChild>
                         <span className='flex justify-center items-center cursor-pointer p-[8px] ml-auto text-app-fg-muted hover:bg-theme hover:text-[#fff] rounded-[6px] transition-colors' onClick={(e) => e.stopPropagation()}><SvgIcon name="more" /></span>
@@ -115,6 +126,13 @@ export default function ChapterCard({ bookId, chapterId, chapterName, chapterDes
                     </form>
                 </DialogContent>
             </Dialog>
+            <ExportVocabularyDialog
+                visible={exportOpen}
+                bookId={bookId}
+                chapterId={chapterId}
+                chapterName={chapterName}
+                handleDialogVisible={setExportOpen}
+            />
         </div>
     );
 };

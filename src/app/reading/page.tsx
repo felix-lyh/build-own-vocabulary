@@ -10,9 +10,9 @@ import {
     deleteReadingBookList,
     uploadReadingBookCover,
     resolveReadingBookCover,
-    getReadingBookFileUrl,
 } from '@/request/reading';
 import type { ReadingBookType } from '@/type/reading';
+import { clearPdfPage, isReadingBookPdf } from '@/utils/reading-pdf';
 import UploadBookDialog from './components/upload-book-dialog';
 import CoverUrlDialog from './components/cover-url-dialog';
 import AlertDialogTemplate from '@/components/alert-dialog-template';
@@ -75,9 +75,8 @@ export default function Page() {
     }
 
     const openBook = (book: ReadingBookType) => {
-        const isPdf = (book.file?.contentType || '').includes('pdf') || /\.pdf$/i.test(book.file?.fileName || '')
-        if (isPdf) {
-            window.open(getReadingBookFileUrl(book.readingBookId), '_blank', 'noopener,noreferrer')
+        if (isReadingBookPdf(book.file)) {
+            router.push(`/reading/pdf/${book.readingBookId}`)
             return
         }
         router.push(`/reading/${book.readingBookId}`)
@@ -173,6 +172,7 @@ export default function Page() {
             ? deleteReadingBook({ readingBookId: ids[0] })
             : deleteReadingBookList({ readingBookIdList: ids })
         req.then(() => {
+            ids.forEach(clearPdfPage)
             setBookList(pre => pre.filter(book => !ids.includes(book.readingBookId)))
             setSelectedBookIds(pre => pre.filter(id => !ids.includes(id)))
         }).catch(() => {

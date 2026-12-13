@@ -14,7 +14,7 @@ import {
     DEFAULT_KOKORO_SETTINGS,
     KOKORO_SPEEDS,
     KOKORO_VOICES,
-    hasWebGPU,
+    getKokoroRuntime,
     preloadKokoroModel,
     resumeKokoroSpeech,
     subscribeKokoroSettings,
@@ -26,6 +26,7 @@ import {
 } from "@/utils/kokoro-tts";
 import {
     speakSmart,
+    speakVocabulary,
     stopSmartSpeech,
     subscribeNativeSpeechState,
     type NativeSpeechState,
@@ -42,6 +43,7 @@ interface PropType {
     showSettings?: boolean;
     disabled?: boolean;
     className?: string;
+    engine?: "smart" | "native";
 }
 
 const INITIAL_STATE: KokoroSpeechState = {
@@ -68,35 +70,37 @@ export default function KokoroSpeechControl({
     showSettings = true,
     disabled = false,
     className,
+    engine = "smart",
 }: PropType) {
     const controlId = useId();
     const [settings, setSettings] = useState<KokoroSettings>(DEFAULT_KOKORO_SETTINGS);
     const [speech, setSpeech] = useState<KokoroSpeechState>(INITIAL_STATE);
     const [nativeSpeech, setNativeSpeech] = useState<NativeSpeechState>(INITIAL_NATIVE_STATE);
-    const [gpuAvailable, setGpuAvailable] = useState(false);
+    const [kokoroRuntime, setKokoroRuntime] = useState<"webgpu" | "wasm">("wasm");
 
     useEffect(() => subscribeKokoroSettings(setSettings), []);
-    useEffect(() => subscribeSpeechState(setSpeech), []);
+    useEffect(
+        () =>
+            subscribeSpeechState((next) => {
+                setSpeech(next);
+                setKokoroRuntime(getKokoroRuntime());
+            }),
+        []
+    );
     useEffect(() => subscribeNativeSpeechState(setNativeSpeech), []);
-    useEffect(() => {
-        let alive = true;
-        void hasWebGPU().then((available) => {
-            if (alive) setGpuAvailable(available);
-        });
-        return () => {
-            alive = false;
-        };
-    }, []);
 
-    const effectiveState: KokoroSpeechState = gpuAvailable
-        ? speech
-        : {
-              status: nativeSpeech.activeId === controlId ? nativeSpeech.status : "idle",
+    // Follow whichever engine is actually active, so a Kokoro failure falling
+    // back to the native voice still shows the correct play/stop state.
+    const nativeActive = nativeSpeech.activeId === controlId;
+    const effectiveState: KokoroSpeechState = nativeActive
+        ? {
+              status: nativeSpeech.status,
               progress: 100,
               activeId: nativeSpeech.activeId,
               message: "",
               needsGesture: false,
-          };
+          }
+        : speech;
     const active = effectiveState.activeId === controlId;
     const status = active ? effectiveState.status : "idle";
     const isBusy = status === "loading" || status === "generating";
@@ -149,7 +153,8 @@ export default function KokoroSpeechControl({
             return;
         }
 
-        await speakSmart(text, controlId);
+        if (engine === "native") await speakVocabulary(text, controlId);
+        else await speakSmart(text, controlId);
     };
 
     const canResume =
@@ -221,7 +226,12 @@ export default function KokoroSpeechControl({
                     </select>
                 </div>
                 <div className="border-t border-app-border pt-2 text-[11px] text-app-fg-muted">
-                    {$t("tts.engine")}: {gpuAvailable ? "WebGPU" : $t("tts.engine_native")}
+                    {$t("tts.engine")}:{" "}
+                    {nativeActive
+                        ? $t("tts.engine_native")
+                        : kokoroRuntime === "webgpu"
+                          ? "WebGPU"
+                          : $t("tts.engine_wasm")}
                 </div>
             </PopoverContent>
         </Popover>
@@ -233,8 +243,8 @@ export default function KokoroSpeechControl({
                 <button
                     type="button"
                     onClick={handlePlay}
-                    onPointerEnter={preloadKokoroModel}
-                    onFocus={preloadKokoroModel}
+                    onPointerEnter={engine === "smart" ? preloadKokoroModel : undefined}
+                    onFocus={engine === "smart" ? preloadKokoroModel : undefined}
                     disabled={disabled}
                     aria-label={actionLabel}
                     title={actionLabel}
@@ -259,8 +269,8 @@ export default function KokoroSpeechControl({
                 <button
                     type="button"
                     onClick={handlePlay}
-                    onPointerEnter={preloadKokoroModel}
-                    onFocus={preloadKokoroModel}
+                    onPointerEnter={engine === "smart" ? preloadKokoroModel : undefined}
+                    onFocus={engine === "smart" ? preloadKokoroModel : undefined}
                     disabled={disabled}
                     aria-label={actionLabel}
                     title={actionLabel}

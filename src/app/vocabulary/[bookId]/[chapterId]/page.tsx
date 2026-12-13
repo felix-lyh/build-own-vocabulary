@@ -6,6 +6,7 @@ import Link from 'next/link';
 import BackBtn from '@/components/back-btn';
 import SvgIcon from '@/icons/svg-icon';
 import AddVocaDialog from '../../components/add-voca-dialog'
+import ExportVocabularyDialog from '../../components/export-vocabulary-dialog'
 import HeaderBar from '@/components/header-bar';
 import { getVocabularyList,deleteVocaList } from '@/request/vocabulary'
 import type { VocabularyDataType } from '@/type/vocabulary'
@@ -18,6 +19,7 @@ export default function Page() {
     const bookId = params.bookId as string
     const chapterId = params.chapterId as string
     const [addVocaVisible,setAddVocaVisible] = useState(false)
+    const [exportVisible,setExportVisible] = useState(false)
     const [vocaList,setVocalist] = useState<VocabularyDataType[]>([])
 
     const updateVocaList = (data?: VocabularyDataType) => {
@@ -108,14 +110,25 @@ export default function Page() {
             {vocaList.length > 0 &&
                 <div className='flex items-center justify-between gap-3 mt-4 px-1 sm:px-0 sm:ml-[25px] sm:mr-8'>
                     <span className='text-xs text-app-fg-muted'>{vocaList.length} {$t('words')}</span>
-                    <KokoroSpeechControl
-                        variant='button'
-                        tone='teal'
-                        label={$t('tts.vocabulary.read_all')}
-                        text={vocaList
-                            .map((voca) => [voca.vocabulary, voca.examples].filter(Boolean).join('. '))
-                            .join('\n')}
-                    />
+                    <div className='flex items-center gap-2'>
+                        <KokoroSpeechControl
+                            variant='button'
+                            tone='teal'
+                            label={$t('tts.vocabulary.read_all')}
+                            engine='native'
+                            text={vocaList
+                                .map((voca) => [voca.vocabulary, voca.examples].filter(Boolean).join('. '))
+                                .join('\n')}
+                        />
+                        <button
+                            type='button'
+                            onClick={() => setExportVisible(true)}
+                            className='flex items-center gap-1.5 rounded-lg border border-[#1ABC9C]/50 bg-surface px-3 py-[8px] text-sm text-accent-strong shadow-sm hover:bg-[#E6F6F4] hover:border-[#1ABC9C] active:scale-95 transition-all'
+                        >
+                            <SvgIcon width={16} height={16} name='download' color='#0E8C74' />
+                            {$t('vocabulary.export')}
+                        </button>
+                    </div>
                 </div>
             }
             <div className='flex flex-wrap my-[20px] px-1 sm:px-0 sm:ml-[25px] gap-3 sm:gap-4'>
@@ -148,6 +161,14 @@ export default function Page() {
             chapterId={chapterId} 
             callbackData={updateVocaList}
             handleDialogVisible={setAddVocaVisible}
+            />
+
+            <ExportVocabularyDialog
+            visible={exportVisible}
+            bookId={bookId}
+            chapterId={chapterId}
+            vocabulary={vocaList}
+            handleDialogVisible={setExportVisible}
             />
         </div>
     )

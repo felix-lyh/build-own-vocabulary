@@ -41,6 +41,7 @@ export default function MemoryCard(modelValue: PropType) {
                             variant='compact'
                             label={$t('tts.vocabulary.read_word')}
                             showSettings={false}
+                            engine='native'
                         />
                     </div>
                 ) }
