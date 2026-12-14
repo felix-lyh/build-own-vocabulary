@@ -41,6 +41,10 @@ jobs:
                   username: ${{ secrets.ECS_USERNAME }}
                   key: ${{ secrets.ECS_SSH_KEY }}
 
+                  # A cold npm install on ECS took ~9 minutes, and `next build`
+                  # adds another couple of minutes. The action's default is 10m.
+                  command_timeout: 20m
+
                   script: |
                         set -e
                         cd /opt/build-own-vocabulary
