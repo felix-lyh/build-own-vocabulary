@@ -1,13 +1,7 @@
 "use client";
 
-import {
-    hasWebGPU,
-    playKokoroText,
-    stopKokoroSpeech,
-} from "@/utils/kokoro-tts";
-
-// Native browser speech (Chrome/system voices). Used when WebGPU is unavailable.
-// Kept from the original implementation and now wired as the fallback engine.
+// Native browser speech (Chrome / system voices). All read-aloud actions use
+// speechSynthesis directly; there is no model download or remote service.
 
 export function getVoicesAsync() {
     return new Promise<SpeechSynthesisVoice[]>((resolve) => {
@@ -35,26 +29,20 @@ export async function speakWithVoice(
     voiceName = "Samantha",
     rate = 1.35
 ) {
-    const voices: any = await getVoicesAsync();
-    const selected = voices?.find((v: any) => v.name === voiceName)
-        ?? voices?.find((v: any) => String(v.lang || '').toLowerCase().startsWith('en'));
-    const utter = new SpeechSynthesisUtterance(text);
-    if (selected) utter.voice = selected;
-    utter.lang = selected?.lang || "en-US";
-    utter.rate = rate;
-    utter.onstart = () => {
-        onStart?.();
-    };
-    utter.onend = () => {
-        onEnd?.();
-    };
-    utter.onerror = () => {
-        onEnd?.();
-    };
-    if (speechSynthesis.speaking || speechSynthesis.pending) {
-        speechSynthesis.cancel();
-    }
-    speechSynthesis.speak(utter);
+    const voices = await getVoicesAsync();
+    const selected =
+        voices.find((voice) => voice.name === voiceName) ??
+        voices.find((voice) => String(voice.lang || "").toLowerCase().startsWith("en"));
+    const utterance = new SpeechSynthesisUtterance(text);
+    if (selected) utterance.voice = selected;
+    utterance.lang = selected?.lang || "en-US";
+    utterance.rate = rate;
+    utterance.onstart = () => onStart?.();
+    utterance.onend = () => onEnd?.();
+    utterance.onerror = () => onEnd?.();
+
+    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+    speechSynthesis.speak(utterance);
 }
 
 export function stopVoice() {
@@ -96,33 +84,27 @@ export async function playNativeText(text: string, id: string, rate = 1.35) {
     stopNativeSpeech();
     setNativeState({ status: "playing", activeId: id });
 
-    await speakWithVoice(cleanText, undefined, () => {
-        if (nativeState.activeId === id) setNativeState(INITIAL_NATIVE_STATE);
-    }, 'Samantha', rate);
+    await speakWithVoice(
+        cleanText,
+        undefined,
+        () => {
+            if (nativeState.activeId === id) setNativeState(INITIAL_NATIVE_STATE);
+        },
+        "Samantha",
+        rate
+    );
 }
 
-// Vocabulary items are short and need clear pronunciation. Kokoro often sounds
-// distorted on single words, so native browser voices are the better default here.
+// Short vocabulary items use a slightly slower rate for clarity.
 export async function speakVocabulary(text: string, id: string) {
-    stopSmartSpeech();
     await playNativeText(text, id, 1.15);
 }
 
+// Kept as aliases so existing call sites do not need to know about the engine.
 export async function speakSmart(text: string, id: string) {
-    stopSmartSpeech();
-
-    if (await hasWebGPU()) {
-        // Kokoro failures are recoverable: fall back to the native voice without
-        // surfacing a false TTS error toast to the user.
-        const kokoroStarted = await playKokoroText(text, id, undefined, { silent: true });
-        if (kokoroStarted) return;
-        stopKokoroSpeech();
-    }
-
     await playNativeText(text, id);
 }
 
 export async function stopSmartSpeech() {
-    stopKokoroSpeech();
     stopNativeSpeech();
 }

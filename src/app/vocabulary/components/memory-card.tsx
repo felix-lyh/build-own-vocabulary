@@ -1,7 +1,7 @@
 "use client";
 import SvgIcon from "@/icons/svg-icon";
 import { useState } from "react";
-import KokoroSpeechControl from "@/components/kokoro-speech-control";
+import SpeechControl from "@/components/speech-control";
 import type { VocabularyDataType } from '@/type/vocabulary'
 import {$t, copyText } from '@/utils/index'
 interface PropType extends VocabularyDataType{
@@ -36,7 +36,7 @@ export default function MemoryCard(modelValue: PropType) {
                 </span>
                 { modelValue.vocabulary && (
                     <div className='flex items-center gap-1'>
-                        <KokoroSpeechControl
+                        <SpeechControl
                             text={modelValue.vocabulary}
                             variant='compact'
                             label={$t('tts.vocabulary.read_word')}

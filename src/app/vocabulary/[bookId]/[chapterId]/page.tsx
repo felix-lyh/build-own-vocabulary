@@ -13,7 +13,7 @@ import type { VocabularyDataType } from '@/type/vocabulary'
 import VocaCard from '../../components/voca-card';
 import { Checkbox } from '@/components/ui/checkbox';
 import AlertDialogTemplate from '@/components/alert-dialog-template';
-import KokoroSpeechControl from '@/components/kokoro-speech-control';
+import SpeechControl from '@/components/speech-control';
 export default function Page() {
     const params = useParams()
     const bookId = params.bookId as string
@@ -111,7 +111,7 @@ export default function Page() {
                 <div className='flex items-center justify-between gap-3 mt-4 px-1 sm:px-0 sm:ml-[25px] sm:mr-8'>
                     <span className='text-xs text-app-fg-muted'>{vocaList.length} {$t('words')}</span>
                     <div className='flex items-center gap-2'>
-                        <KokoroSpeechControl
+                        <SpeechControl
                             variant='button'
                             tone='teal'
                             label={$t('tts.vocabulary.read_all')}

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
 import type { VocabularyDataType } from '@/type/vocabulary';
-import KokoroSpeechControl from '@/components/kokoro-speech-control';
+import SpeechControl from '@/components/speech-control';
 import SvgIcon from '@/icons/svg-icon';
 import { $t, copyText } from '@/utils/index';
 import { speakSmart } from '@/utils/tts';
@@ -82,7 +82,7 @@ export default function MemoryMode({ words, onExit, onFinish }: PropType) {
                         }
                         <div onClick={(e) => e.stopPropagation()} className="absolute top-4 right-4">
                             {current?.vocabulary && (
-                                <KokoroSpeechControl
+                                <SpeechControl
                                     text={current.vocabulary}
                                     variant='compact'
                                     label={$t('tts.vocabulary.read_word')}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { $t } from "@/utils";
-import KokoroSpeechControl from "@/components/kokoro-speech-control";
+import SpeechControl from "@/components/speech-control";
 
 export default function TtsTestPage() {
     const [text, setText] = useState($t("tts_test.default_text"));
@@ -17,7 +17,7 @@ export default function TtsTestPage() {
                 className="min-h-32 rounded-md border border-border bg-surface p-3 text-on-surface"
             />
 
-            <KokoroSpeechControl
+            <SpeechControl
                 text={text}
                 label={$t("tts_test.generate")}
                 variant="button"

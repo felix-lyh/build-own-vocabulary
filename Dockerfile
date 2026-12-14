@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY package*.json ./
 
-RUN npm install --onnxruntime-node-install-cuda=skip
+RUN npm install
 
 
 COPY . .

@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { BookOpen } from 'lucide-react'
 import type { VocabularyDataType } from '@/type/vocabulary'
-import KokoroSpeechControl from "@/components/kokoro-speech-control";
+import SpeechControl from "@/components/speech-control";
 import SvgIcon from "@/icons/svg-icon";
 import {
     Popover,
@@ -133,7 +133,7 @@ export default function VocabularyCard(props: PropType) {
                 <div className='flex items-center justify-between gap-2'>
                     <span className='text-2xl font-headline-lg font-bold text-app-fg break-all leading-tight'>{modelValue.vocabulary}</span>
                     <div className='flex shrink-0 items-center gap-1'>
-                        <KokoroSpeechControl
+                        <SpeechControl
                             text={speechText}
                             variant='compact'
                             label={$t('tts.vocabulary.read_card')}
@@ -230,7 +230,7 @@ export default function VocabularyCard(props: PropType) {
                     {/* Word header */}
                     <div className="flex items-center gap-3 pb-4 border-b border-app-border">
                         <div className='flex items-center gap-2 shrink-0'>
-                            <KokoroSpeechControl
+                            <SpeechControl
                                 text={speechText}
                                 variant='compact'
                                 label={$t('tts.vocabulary.read_card')}

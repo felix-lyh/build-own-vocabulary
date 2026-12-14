@@ -6,7 +6,7 @@ import HeaderBar from '@/components/header-bar'
 import BackBtn from '@/components/back-btn'
 import SvgIcon from '@/icons/svg-icon'
 import AnnotationDrawer from '@/app/reading/components/annotation-drawer'
-import KokoroSpeechControl from '@/components/kokoro-speech-control'
+import SpeechControl from '@/components/speech-control'
 import { $t } from '@/utils/index'
 import { getReadingChapter, getReadingChapters, getReadingAnnotations } from '@/request/reading'
 import { stripInlineMarkdown } from '@/utils/reading'
@@ -142,7 +142,7 @@ export default function Page() {
                 leftContent={<BackBtn path={`/reading/${readingBookId}`}></BackBtn>}
                 rightContent={
                     <div className='flex items-center gap-3'>
-                        <KokoroSpeechControl
+                        <SpeechControl
                             variant='button'
                             tone='blue'
                             label={$t('tts.reading.read_chapter')}

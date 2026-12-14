@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { $t } from '@/utils/index';
 import HeaderBar from '@/components/header-bar';
 import BackBtn from '@/components/back-btn';
-import KokoroSpeechControl from '@/components/kokoro-speech-control';
+import SpeechControl from '@/components/speech-control';
 import { useSaveShortcut, useSaveShortcutLabel } from '@/client-system';
 import { getWork, updateWork } from '@/request/writing';
 import type { WorkType } from '@/type/writing'
@@ -69,7 +69,7 @@ export default function Page() {
                 leftContent={<BackBtn path='/writing'></BackBtn>}
                 rightContent={
                     <div className='flex flex-wrap items-center justify-end gap-3'>
-                        <KokoroSpeechControl
+                        <SpeechControl
                             variant='button'
                             tone='violet'
                             label={$t('tts.writing.read_draft')}

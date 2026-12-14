@@ -1,6 +1,6 @@
 // LEGACY / DISABLED: this component used the browser speechSynthesis voice.
-// Kept for reference only. Use KokoroSpeechControl from
-// @/components/kokoro-speech-control for all read-aloud actions.
+// Kept for reference only. Use SpeechControl from
+// @/components/speech-control for all read-aloud actions.
 import { useEffect, useState } from "react";
 import { speakWithVoice } from '@/utils/tts'
 import SvgIcon from "@/icons/svg-icon";
