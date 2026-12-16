@@ -1,5 +1,5 @@
 "use client"
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from 'react'
 import { useParams } from 'next/navigation'
 import HeaderBar from '@/components/header-bar'
 import BackBtn from '@/components/back-btn'
@@ -20,12 +20,14 @@ export default function PdfReaderPage() {
     const [containerWidth, setContainerWidth] = useState(0)
     const [retryKey, setRetryKey] = useState(0)
     const [thumbnailUrls, setThumbnailUrls] = useState<(string | null)[]>([])
+    const [pageReady, setPageReady] = useState(false)
     const canvasRef = useRef<HTMLCanvasElement | null>(null)
     const containerRef = useRef<HTMLDivElement | null>(null)
     const sidebarRef = useRef<HTMLDivElement | null>(null)
     const pdfRef = useRef<any>(null)
     const renderTaskRef = useRef<any>(null)
     const documentTokenRef = useRef(0)
+    const scrollAdvanceLockRef = useRef(0)
     const thumbnailUrlsRef = useRef<(string | null)[]>([])
     const thumbnailElementsRef = useRef<Map<number, HTMLButtonElement>>(new Map())
     const thumbnailTasksRef = useRef<Map<number, any>>(new Map())
@@ -44,15 +46,18 @@ export default function PdfReaderPage() {
         setRestored(false)
         setNumPages(0)
         setPageNumber(1)
+        setPageReady(false)
 
         const load = async () => {
             try {
-                const response = await fetch(getReadingBookFileUrl(readingBookId))
-                if (!response.ok) throw new Error('file fetch failed')
-                const data = new Uint8Array(await response.arrayBuffer())
                 const pdfjs = await import('pdfjs-dist')
                 pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
-                const pdf = await pdfjs.getDocument({ data }).promise
+                const pdf = await pdfjs.getDocument({
+                    url: getReadingBookFileUrl(readingBookId),
+                    rangeChunkSize: 64 * 1024,
+                    disableAutoFetch: true,
+                    disableStream: true,
+                }).promise
                 if (cancelled) {
                     await pdf.destroy()
                     return
@@ -141,11 +146,11 @@ export default function PdfReaderPage() {
 
     useEffect(() => {
         const root = sidebarRef.current
-        if (!root || !numPages || loading || error) return
+        if (!root || !numPages || loading || error || !pageReady) return
         renderVisibleThumbnails()
         root.addEventListener('scroll', renderVisibleThumbnails, { passive: true })
         return () => root.removeEventListener('scroll', renderVisibleThumbnails)
-    }, [numPages, loading, error, retryKey, renderVisibleThumbnails])
+    }, [numPages, loading, error, pageReady, retryKey, renderVisibleThumbnails])
 
     useEffect(() => {
         thumbnailElementsRef.current.get(pageNumber)?.scrollIntoView({ block: 'nearest' })
@@ -171,6 +176,7 @@ export default function PdfReaderPage() {
         if (!canvas || !pdf || loading || !pageNumber || error) return
 
         let cancelled = false
+        setPageReady(false)
         const render = async () => {
             try {
                 renderTaskRef.current?.cancel()
@@ -191,7 +197,10 @@ export default function PdfReaderPage() {
                 const task = page.render({ canvasContext: context, viewport: renderViewport })
                 renderTaskRef.current = task
                 await task.promise
-                if (!cancelled) savePdfPage(readingBookId, pageNumber)
+                if (!cancelled) {
+                    setPageReady(true)
+                    savePdfPage(readingBookId, pageNumber)
+                }
             } catch (caught) {
                 const isCancel = cancelled || (
                     caught instanceof Error &&
@@ -225,6 +234,22 @@ export default function PdfReaderPage() {
         savePdfPage(readingBookId, next)
         window.requestAnimationFrame(() => containerRef.current?.scrollTo({ top: 0 }))
     }, [numPages, loading, pageNumber, readingBookId])
+
+    const handleReaderWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+        const container = containerRef.current
+        if (!container || event.deltaY === 0 || loading || error || !numPages || !pageReady) return
+        const atTop = container.scrollTop <= 4
+        const atBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 4
+        let target = pageNumber
+        if (event.deltaY < 0 && atTop) target = pageNumber - 1
+        else if (event.deltaY > 0 && atBottom) target = pageNumber + 1
+        else return
+        if (target < 1 || target > numPages || target === pageNumber) return
+        const now = performance.now()
+        if (now - scrollAdvanceLockRef.current < 800) return
+        scrollAdvanceLockRef.current = now
+        goToPage(target)
+    }
 
     const commitPageInput = () => {
         const target = Number.parseInt(pageInput, 10)
@@ -350,7 +375,7 @@ export default function PdfReaderPage() {
                             </div>
                         </aside>
                     }
-                    <div ref={containerRef} className='min-w-0 flex-1 overflow-auto overscroll-contain bg-[#e9edf2] px-4 py-6'>
+                    <div ref={containerRef} onWheel={handleReaderWheel} className='min-w-0 flex-1 overflow-auto overscroll-contain bg-[#e9edf2] px-4 py-6'>
                         <div className='mx-auto flex w-fit flex-col items-center'>
                             <canvas ref={canvasRef} className='rounded-md bg-white shadow-lg'></canvas>
                             {loading && <div className='my-8 text-sm text-app-fg-muted'>{$t('reading.pdf_loading')}</div>}
