@@ -115,7 +115,7 @@ export default function Page() {
                             variant='button'
                             tone='teal'
                             label={$t('tts.vocabulary.read_all')}
-                            engine='native'
+                            engine='remote'
                             text={vocaList
                                 .map((voca) => [voca.vocabulary, voca.examples].filter(Boolean).join('. '))
                                 .join('\n')}

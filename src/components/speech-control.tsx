@@ -9,6 +9,8 @@ import {
     playNativeText,
     stopNativeSpeech,
     subscribeNativeSpeechState,
+    playRemoteTts,
+    stopRemoteTts,
     type NativeSpeechState,
 } from "@/utils/tts";
 
@@ -22,9 +24,9 @@ interface PropType {
     tone?: Tone;
     disabled?: boolean;
     className?: string;
-    // Accepted for compatibility with older call sites; native speech is now the only engine.
+    // Accepted for compatibility with older call sites; native speech is the default engine.
     showSettings?: boolean;
-    engine?: "smart" | "native";
+    engine?: "smart" | "native" | "remote";
 }
 
 const INITIAL_NATIVE_STATE: NativeSpeechState = { status: "idle", activeId: null };
@@ -42,14 +44,17 @@ export default function SpeechControl({
     tone = "teal",
     disabled = false,
     className,
+    engine,
 }: PropType) {
     const controlId = useId();
     const [nativeSpeech, setNativeSpeech] = useState<NativeSpeechState>(INITIAL_NATIVE_STATE);
+    const [remotePlaying, setRemotePlaying] = useState(false);
+    const isRemote = engine === "remote";
 
     useEffect(() => subscribeNativeSpeechState(setNativeSpeech), []);
 
     const active = nativeSpeech.activeId === controlId;
-    const isPlaying = active && nativeSpeech.status === "playing";
+    const isPlaying = isRemote ? remotePlaying : active && nativeSpeech.status === "playing";
     const actionLabel = isPlaying ? $t("tts.stop") : label ?? $t("tts.play");
     const mainIcon = isPlaying ? <Square size={16} /> : <Volume2 size={16} />;
 
@@ -57,6 +62,23 @@ export default function SpeechControl({
         if (disabled) return;
         if (!text.trim()) {
             toast.info($t("tts.empty"));
+            return;
+        }
+        if (isRemote) {
+            if (remotePlaying) {
+                stopRemoteTts();
+                setRemotePlaying(false);
+                return;
+            }
+            setRemotePlaying(true);
+            try {
+                await playRemoteTts(text);
+            } catch {
+                toast.error($t("tts.remote.failed"));
+                await playNativeText(text, controlId);
+            } finally {
+                setRemotePlaying(false);
+            }
             return;
         }
         if (isPlaying) {

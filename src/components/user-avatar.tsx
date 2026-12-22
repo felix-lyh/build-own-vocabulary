@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LogOut, Volume2 } from "lucide-react";
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover";
+import TtsSettingsDialog from "@/components/tts-settings-dialog";
 import { APP_NAME, APP_VERSION } from "@/config/app";
 import { getProfile, type AuthUser } from "@/request/user";
 import { $t } from "@/utils";
@@ -33,6 +34,7 @@ export default function UserAvatar({ extraData = [] }: PropType) {
     const router = useRouter();
     const [user, setUser] = useState<AuthUser | null>(null);
     const [loading, setLoading] = useState(true);
+    const [ttsSettingsOpen, setTtsSettingsOpen] = useState(false);
 
     useEffect(() => {
         let alive = true;
@@ -70,6 +72,7 @@ export default function UserAvatar({ extraData = [] }: PropType) {
         : "";
 
     return (
+        <>
         <Popover>
             <PopoverTrigger asChild>
                 <button
@@ -113,6 +116,17 @@ export default function UserAvatar({ extraData = [] }: PropType) {
                     </div>
                 )}
 
+                <div className="border-t border-app-border px-4 py-1.5">
+                    <button
+                        type="button"
+                        onClick={() => setTtsSettingsOpen(true)}
+                        className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-on-surface transition-colors hover:bg-accent-soft"
+                    >
+                        <Volume2 size={13} />
+                        {$t("tts.settings.title")}
+                    </button>
+                </div>
+
                 <div className="flex items-center justify-between border-t border-app-border px-4 py-3">
                     <span className="text-[11px] text-app-fg-muted">
                         {APP_NAME} v{APP_VERSION}
@@ -128,5 +142,7 @@ export default function UserAvatar({ extraData = [] }: PropType) {
                 </div>
             </PopoverContent>
         </Popover>
+        <TtsSettingsDialog open={ttsSettingsOpen} onOpenChange={setTtsSettingsOpen} />
+        </>
     );
 }

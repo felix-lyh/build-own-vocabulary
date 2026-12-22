@@ -95,16 +95,59 @@ export async function playNativeText(text: string, id: string, rate = 1.35) {
     );
 }
 
-// Short vocabulary items use a slightly slower rate for clarity.
-export async function speakVocabulary(text: string, id: string) {
-    await playNativeText(text, id, 1.15);
+// Speak through the remote TTS service, falling back to native browser speech.
+async function speakWithRemoteFallback(text: string) {
+    try {
+        await playRemoteTts(text);
+    } catch {
+        await playNativeText(text, `remote-fallback-${Date.now()}`);
+    }
+}
+
+// Short vocabulary items now prefer the remote TTS voice.
+export async function speakVocabulary(text: string, _id: string) {
+    await speakWithRemoteFallback(text);
 }
 
 // Kept as aliases so existing call sites do not need to know about the engine.
-export async function speakSmart(text: string, id: string) {
-    await playNativeText(text, id);
+export async function speakSmart(text: string, _id: string) {
+    await speakWithRemoteFallback(text);
 }
 
 export async function stopSmartSpeech() {
     stopNativeSpeech();
+}
+
+// ---- Remote TTS (media-processor via the /api/tts proxy) ----
+
+let remoteAudio: HTMLAudioElement | null = null;
+
+export async function playRemoteTts(text: string, voiceOverride?: string): Promise<void> {
+    const cleanText = text.trim();
+    if (!cleanText) return;
+    stopRemoteTts();
+    const { synthesizeRaw } = await import("@/request/tts");
+    const { useTtsSettings, langForVoice } = await import("@/store/tts-settings");
+    const { voice, speed, format } = useTtsSettings.getState();
+    const resolvedVoice = voiceOverride ?? voice;
+    const url = await synthesizeRaw({
+        text: cleanText,
+        voice: resolvedVoice,
+        speed,
+        lang: langForVoice(resolvedVoice),
+        format,
+    });
+    remoteAudio = new Audio(url);
+    const cleanup = () => URL.revokeObjectURL(url);
+    remoteAudio.onended = cleanup;
+    remoteAudio.onerror = cleanup;
+    await remoteAudio.play();
+}
+
+export function stopRemoteTts() {
+    if (!remoteAudio) return;
+    remoteAudio.pause();
+    remoteAudio.onended = null;
+    remoteAudio.onerror = null;
+    remoteAudio = null;
 }

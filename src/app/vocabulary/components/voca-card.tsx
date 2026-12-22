@@ -191,7 +191,7 @@ export default function VocabularyCard(props: PropType) {
                             variant='compact'
                             label={$t('tts.vocabulary.read_card')}
                             showSettings={false}
-                            engine='native'
+                            engine='remote'
                         />
                     </div>
                 </div>
@@ -296,6 +296,7 @@ export default function VocabularyCard(props: PropType) {
                                 variant='compact'
                                 label={$t('tts.vocabulary.read_card')}
                                 showSettings={false}
+                                engine='remote'
                             />
                         </div>
                         <div className="flex-1 min-w-0">

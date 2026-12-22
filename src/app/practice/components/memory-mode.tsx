@@ -87,6 +87,7 @@ export default function MemoryMode({ words, onExit, onFinish }: PropType) {
                                     variant='compact'
                                     label={$t('tts.vocabulary.read_word')}
                                     showSettings={false}
+                                    engine='remote'
                                 />
                             )}
                         </div>

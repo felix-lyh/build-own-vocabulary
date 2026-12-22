@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
             //     source: '/api/ai/:path*',
             //     destination: '/api/ai/:path*',
             // },
+            // Keep TTS calls on this server too.
+            {
+                source: '/api/tts/:path*',
+                destination: '/api/tts/:path*',
+            },
             {
                 source: '/api/:path*',
                 destination: 'http://120.79.241.153/api/:path*',

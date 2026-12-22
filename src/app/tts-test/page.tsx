@@ -24,6 +24,14 @@ export default function TtsTestPage() {
                 tone="teal"
             />
 
+            <SpeechControl
+                text={text}
+                label={$t("tts_test.generate_remote")}
+                variant="button"
+                tone="blue"
+                engine="remote"
+            />
+
             <p className="text-sm text-muted-foreground">{$t("tts_test.hint")}</p>
         </main>
     );
