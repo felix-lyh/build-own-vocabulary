@@ -121,6 +121,13 @@ export default function MemoryMode({ words, onExit, onFinish }: PropType) {
                                 {current.examples}
                             </p>
                         }
+                        {
+                            current?.rootsAffixes &&
+                            <p className="mt-3 px-4 py-1.5 rounded-full bg-white/15 text-sm text-white/90 text-center leading-relaxed max-w-[85%]">
+                                <span className="font-semibold">{$t('collect_words.roots_affixes')}：</span>
+                                {current.rootsAffixes}
+                            </p>
+                        }
                         <p className="absolute bottom-6 text-xs text-white/60 tracking-wide">{$t('practice.reveal_hint')}</p>
                     </div>
                 </div>

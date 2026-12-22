@@ -10,6 +10,7 @@ import Logo from "@/components/logo";
 import ThemeProvider from "@/components/theme-provider";
 import ThemeToggle from "@/components/theme-toggle";
 import DownloadExtension from "@/components/download-extension";
+import AiChatBot from "@/components/ai-chat-bot";
 
 export default function RootLayout({
     children,
@@ -101,6 +102,7 @@ export default function RootLayout({
                             </ul>
                         </nav>
                     }
+                    <AiChatBot />
                     <Toaster
                         position="top-center"
                         toastOptions={{

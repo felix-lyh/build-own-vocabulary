@@ -14,6 +14,11 @@ const nextConfig: NextConfig = {
         if (process.env.NODE_ENV !== 'development') return [];
 
         return [
+            // Keep AI calls on this server; the remote backend does not serve them.
+            // {
+            //     source: '/api/ai/:path*',
+            //     destination: '/api/ai/:path*',
+            // },
             {
                 source: '/api/:path*',
                 destination: 'http://120.79.241.153/api/:path*',

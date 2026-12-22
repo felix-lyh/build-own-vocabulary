@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
     try {
         const query = await req.json(); // 解析 JSON 資料
-        const { bookId, chapterId, vocabulary, translations, definitions = [], examples, SourceWeb = '', XPath } = query as VocabularyDataType;
+        const { bookId, chapterId, vocabulary, translations, definitions = [], examples, rootsAffixes = '', SourceWeb = '', XPath } = query as VocabularyDataType;
         const db = await getDbPool();
         const existingVocabulary = await db.vocabulary.findOne({ vocabulary });
         if (existingVocabulary) {
@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
             translations,
             definitions,
             examples,
+            rootsAffixes,
             createTime,
             update: createTime,
             reviewTime: createTime,

@@ -26,7 +26,8 @@ export default function addVocaDialog({ dialogVisible, bookId, chapterId, callba
         vocabulary: '',
         translations: '',
         definitions: [] as string[],
-        examples: ''
+        examples: '',
+        rootsAffixes: ''
     })
     const firstInputRef = useRef<HTMLInputElement>(null)
 
@@ -53,7 +54,8 @@ export default function addVocaDialog({ dialogVisible, bookId, chapterId, callba
             vocabulary: '',
             translations: '',
             definitions: [],
-            examples: ''
+            examples: '',
+            rootsAffixes: ''
         })
         addVocabulary(query).then((res: any) => {
             firstInputRef.current?.focus()
@@ -65,7 +67,7 @@ export default function addVocaDialog({ dialogVisible, bookId, chapterId, callba
         handleDialogVisible(value)
         if (!value) {
             // reset on close
-            setVocaData({ vocabulary: '', translations: '', definitions: [], examples: '' })
+            setVocaData({ vocabulary: '', translations: '', definitions: [], examples: '', rootsAffixes: '' })
         }
     }
     return (
@@ -100,6 +102,15 @@ export default function addVocaDialog({ dialogVisible, bookId, chapterId, callba
                                 translations: e.target.value,
                             }))
                         } value={vocaData.translations} className='flex-1 ml-[15px]' placeholder={$t('collect_words.translation_ph')}></Input>
+                    </div>
+                    <div className='flex items-center mt-[20px]'>
+                        <label>{$t('collect_words.roots_affixes')}</label>
+                        <Input onChange={(e: any) =>
+                            setVocaData((prev) => ({
+                                ...prev,
+                                rootsAffixes: e.target.value,
+                            }))
+                        } value={vocaData.rootsAffixes} className='flex-1 ml-[15px]' placeholder={$t('collect_words.roots_affixes_ph')}></Input>
                     </div>
 
                     {/* definitions */}

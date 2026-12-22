@@ -1,6 +1,8 @@
 "use client";
 import { useState } from 'react'
-import { BookOpen } from 'lucide-react'
+import { BookOpen, Wand2, Loader2 } from 'lucide-react'
+import { generate } from '@/request/ai'
+import { toast } from 'sonner'
 import type { VocabularyDataType } from '@/type/vocabulary'
 import SpeechControl from "@/components/speech-control";
 import SvgIcon from "@/icons/svg-icon";
@@ -30,6 +32,20 @@ interface PropType extends VocabularyDataType {
     onUpdateVacoList: Function
 }
 type QueryVocabulary = Partial<VocabularyDataType>;
+
+function safeParseJson(text: string): unknown {
+    if (!text) return null
+    const cleaned = text.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim()
+    try {
+        return JSON.parse(cleaned)
+    } catch {
+        const match = text.match(/\{[\s\S]*\}/)
+        if (match) {
+            try { return JSON.parse(match[0]) } catch { return null }
+        }
+        return null
+    }
+}
 
 export default function VocabularyCard(props: PropType) {
     const [modelValue, setModelValue] = useState<PropType>(props)
@@ -88,6 +104,7 @@ export default function VocabularyCard(props: PropType) {
         }
     }
     const [exitDictWin, setExitDictWin] = useState<Window | null>(null)
+    const [aiLoading, setAiLoading] = useState(false)
     const lookUpDict = () => {
         const url = `https://www.oxfordlearnersdictionaries.com/definition/english/${props.vocabulary}`
         if (!exitDictWin || exitDictWin.closed) {
@@ -98,6 +115,38 @@ export default function VocabularyCard(props: PropType) {
         } else {
             exitDictWin.location.href = url;
             // exitDictWin.focus();
+        }
+    }
+    const handleAiTranslate = async () => {
+        if (aiLoading) return
+        setAiLoading(true)
+        try {
+            const prompt = [
+                `请为单词 "${props.vocabulary}" 生成学习资料，严格只输出 JSON，不要输出任何其他内容：`,
+                `{"translations":"中文翻译","definitions":["英文释义1","英文释义2"],"examples":"包含该单词的英文例句","rootsAffixes":"词根词缀说明（如 graph = 写）"}`,
+            ].join('\n')
+            const response = await generate(prompt, 'json')
+            const data = (response?.data ?? safeParseJson(response?.text ?? '')) as Record<string, unknown> | null
+            const patch: QueryVocabulary = {}
+            if (data && typeof data === 'object') {
+                if (typeof data.translations === 'string' && data.translations.trim()) patch.translations = data.translations.trim()
+                if (Array.isArray(data.definitions)) {
+                    const definitions = data.definitions.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+                    if (definitions.length) patch.definitions = definitions
+                }
+                if (typeof data.examples === 'string' && data.examples.trim()) patch.examples = data.examples.trim()
+                if (typeof data.rootsAffixes === 'string' && data.rootsAffixes.trim()) patch.rootsAffixes = data.rootsAffixes.trim()
+            }
+            if (Object.keys(patch).length) {
+                handleUpdate(patch)
+                toast.success($t('vocabulary.ai_translate_done'))
+            } else {
+                toast.error($t('vocabulary.ai_translate_failed'))
+            }
+        } catch {
+            toast.error($t('vocabulary.ai_translate_failed'))
+        } finally {
+            setAiLoading(false)
         }
     }
     return (
@@ -123,6 +172,10 @@ export default function VocabularyCard(props: PropType) {
                                         <li className='cursor-pointer px-[10px] py-1 hover:bg-theme hover:text-[#fff]' onClick={handoutSidePronounce}>{$t('vocabulary_pronounce_outside')}</li>
                                     )
                                 }
+                                <li className='cursor-pointer px-[10px] py-1 flex items-center gap-1.5 hover:bg-theme hover:text-[#fff]' onClick={handleAiTranslate}>
+                                    {aiLoading ? <Loader2 className='h-3.5 w-3.5 animate-spin' /> : <Wand2 className='h-3.5 w-3.5' />}
+                                    {$t('vocabulary.ai_translate')}
+                                </li>
                                 <li className='cursor-pointer px-[10px] py-1 text-red-500 hover:bg-red-500 hover:text-[#fff]' onClick={handleDeleteOneVoca}>{$t('delete_btn')}</li>
                             </ul>
                         </PopoverContent>
@@ -202,6 +255,14 @@ export default function VocabularyCard(props: PropType) {
                         <SvgIcon name='edit' width={22} height={22} />
                     </span>
                 </div>
+
+                {/* roots & affixes */}
+                {modelValue.rootsAffixes && (
+                    <div className='flex items-start gap-2 my-1 px-1 text-[12px] text-app-fg-muted'>
+                        <span className='shrink-0 text-[#1ABC9C] font-medium'>{$t('collect_words.roots_affixes')}</span>
+                        <span className='leading-relaxed break-all'>{modelValue.rootsAffixes}</span>
+                    </div>
+                )}
 
                 {/* footer: More button */}
                 <div className='mt-3 pt-2.5 border-t border-app-border/50 flex justify-between items-center gap-2 text-app-fg-muted text-[12px]'>
@@ -324,6 +385,22 @@ export default function VocabularyCard(props: PropType) {
                             onKeyDown={(e) => {
                                 if (e.key === "Enter") {
                                     handleUpdate({ translations: (e.target as HTMLInputElement).value });
+                                }
+                            }}
+                        />
+                    </section>
+
+                    {/* Roots & Affixes — editable, same input behavior as card */}
+                    <section className="mt-4">
+                        <h3 className="text-[11px] uppercase tracking-wider text-app-fg-muted mb-1.5">{$t('collect_words.roots_affixes')}</h3>
+                        <Input
+                            defaultValue={modelValue.rootsAffixes}
+                            placeholder={$t('input_roots_affixes')}
+                            className='text-[13px]'
+                            onBlur={(e) => handleUpdate({ rootsAffixes: e.target.value })}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                    handleUpdate({ rootsAffixes: (e.target as HTMLInputElement).value });
                                 }
                             }}
                         />
